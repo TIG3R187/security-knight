@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security Knight Dashboard</title>
+    <link rel="icon" type="image/png" href="/dashboard/security-knight-icon.png" />
+    <link rel="stylesheet" href="/dashboard/styles.css" />
+  </head>
+  <body>
+    <div id="loading-screen" class="loading-screen" aria-live="polite">
+      <div class="loading-card">
+        <img
+          src="/dashboard/security-knight-icon.png"
+          alt="Security Knight logo"
+          class="loading-logo"
+        />
+        <p class="loading-overline">Security Knight</p>
+        <h1 class="loading-title">Forging the command deck</h1>
+        <p class="loading-text">
+          Loading threat surfaces, reconnecting the shield, and preparing the operator view.
+        </p>
+        <div class="loading-bar">
+          <span class="loading-bar-fill"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <img
+            src="/dashboard/security-knight-icon.png"
+            alt="Security Knight logo"
+            class="brand-logo"
+          />
+          <div>
+            <p class="brand-overline">Operator Console</p>
+            <p class="brand-title">Security Knight Command Deck</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="sync-pill">
+            <span class="sync-dot"></span>
+            <span>Live every 30s</span>
+          </div>
+
+          <div class="theme-switch" role="group" aria-label="Theme switcher">
+            <button id="theme-light" class="theme-btn" type="button" data-theme-value="light">Light</button>
+            <button id="theme-dark" class="theme-btn" type="button" data-theme-value="dark">Dark</button>
+            <button id="theme-system" class="theme-btn" type="button" data-theme-value="system">System</button>
+          </div>
+        </div>
+      </header>
+
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Security Knight Command</p>
+          <h1>See the kingdom, not just the log line.</h1>
+          <p class="hero-text">
+            Live threat posture for Discord, Telegram, and the shared blacklist engine. This
+            dashboard reads the manager directly and shows what each plan actually unlocks.
+          </p>
+          <div class="hero-strip">
+            <div class="hero-stat">
+              <span class="hero-stat-label">Surfaces</span>
+              <strong>Discord + Telegram</strong>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-label">Protection</span>
+              <strong>Local + Shared Shield</strong>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-label">Operator View</span>
+              <strong>Admin Dashboard</strong>
+            </div>
+          </div>
+          <div class="hero-badges">
+            <span class="badge">Discord</span>
+            <span class="badge">Telegram</span>
+            <span class="badge">Shared Shield</span>
+            <span class="badge">Partner Export</span>
+          </div>
+        </div>
+
+        <form id="config-form" class="control-panel">
+          <div class="control-row">
+            <label for="manager-url">Manager URL</label>
+            <input id="manager-url" name="managerUrl" type="url" placeholder="https://manager.example.com" />
+          </div>
+          <div class="control-row">
+            <label for="admin-key">Manager Admin Key</label>
+            <input id="admin-key" name="adminKey" type="password" placeholder="x-manager-admin-key" />
+          </div>
+          <div class="control-grid">
+            <div class="control-row">
+              <label for="window-hours">Window Hours</label>
+              <input id="window-hours" name="windowHours" type="number" min="1" max="168" value="24" />
+            </div>
+            <div class="control-row">
+              <label for="event-source">Event Filter</label>
+              <select id="event-source" name="eventSource">
+                <option value="">All sources</option>
+                <option value="nginx">nginx</option>
+                <option value="fail2ban">fail2ban</option>
+                <option value="authlog">authlog</option>
+                <option value="syslog">syslog</option>
+              </select>
+            </div>
+          </div>
+          <div class="control-actions">
+            <button type="submit" class="btn btn-primary">Sync Dashboard</button>
+            <button id="reset-config" type="button" class="btn btn-muted">Reset</button>
+          </div>
+          <p id="status-line" class="status-line">Waiting for manager configuration.</p>
+        </form>
+      </header>
+
+      <main class="dashboard-grid">
+        <section class="panel panel-tall panel-theater">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Threat Theater</p>
+              <h2>Active pressure radar</h2>
+            </div>
+            <p class="panel-note">Simulated global sectors, live event vectors, defended fleet core.</p>
+          </div>
+          <div id="theater" class="threat-theater">
+            <div class="theater-map"></div>
+            <div class="radar-ring ring-1"></div>
+            <div class="radar-ring ring-2"></div>
+            <div class="radar-ring ring-3"></div>
+            <div class="radar-sweep"></div>
+            <div id="theater-grid" class="theater-grid"></div>
+            <svg
+              id="theater-arcs"
+              class="theater-arcs"
+              viewBox="0 0 1000 620"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            ></svg>
+            <div class="shield-core">
+              <div class="shield-core-mark">SK</div>
+              <div>
+                <p class="shield-core-label">Protected Fleet Core</p>
+                <p class="shield-core-subtext">Incoming vectors converge here</p>
+              </div>
+            </div>
+            <div class="sector-label sector-na">North Atlantic</div>
+            <div class="sector-label sector-sa">South Atlantic</div>
+            <div class="sector-label sector-eu">Europe</div>
+            <div class="sector-label sector-mea">MEA</div>
+            <div class="sector-label sector-apac">APAC</div>
+            <div id="theater-pips" class="theater-pips"></div>
+          </div>
+        </section>
+
+        <section class="panel panel-metrics">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Window Summary</p>
+              <h2>Operational totals</h2>
+            </div>
+          </div>
+          <div id="metric-cards" class="metric-grid"></div>
+        </section>
+
+        <section class="panel panel-half">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Plan Surface</p>
+              <h2>What each tier is doing</h2>
+            </div>
+          </div>
+          <div id="plan-cards" class="plan-grid"></div>
+        </section>
+
+        <section class="panel panel-half">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Signal Mix</p>
+              <h2>Where the noise is coming from</h2>
+            </div>
+          </div>
+          <div class="distribution-grid">
+            <div>
+              <h3>Sources</h3>
+              <div id="source-bars" class="bar-stack"></div>
+            </div>
+            <div>
+              <h3>Severity</h3>
+              <div id="severity-bars" class="bar-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel panel-wide">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Fleet</p>
+              <h2>Client servers and entitlements</h2>
+            </div>
+            <span id="fleet-count" class="panel-note"></span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Plan</th>
+                  <th>Account</th>
+                  <th>Channels</th>
+                  <th>Status</th>
+                  <th>Server Count</th>
+                </tr>
+              </thead>
+              <tbody id="clients-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel panel-wide">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Recent Incidents</p>
+              <h2>Threat stream</h2>
+            </div>
+            <button id="refresh-events" type="button" class="btn btn-muted">Refresh Events</button>
+          </div>
+          <div id="events-feed" class="events-feed"></div>
+        </section>
+
+        <section class="panel panel-wide">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Bad IP Ledger</p>
+              <h2>Blacklist intelligence</h2>
+            </div>
+            <span class="panel-note">Admin view of observed and global entries.</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>IP</th>
+                  <th>Status</th>
+                  <th>Distinct Clients</th>
+                  <th>Occurrences</th>
+                  <th>Last Reason</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody id="blacklist-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="metric-card-template">
+      <article class="metric-card">
+        <p class="metric-label"></p>
+        <p class="metric-value"></p>
+        <p class="metric-subtext"></p>
+      </article>
+    </template>
+
+    <template id="plan-card-template">
+      <article class="plan-card">
+        <div class="plan-head">
+          <div>
+            <p class="plan-name"></p>
+            <p class="plan-price"></p>
+          </div>
+          <span class="plan-count"></span>
+        </div>
+        <ul class="plan-facts"></ul>
+      </article>
+    </template>
+
+    <template id="event-card-template">
+      <article class="event-card">
+        <div class="event-head">
+          <div>
+            <p class="event-title"></p>
+            <p class="event-meta"></p>
+          </div>
+          <span class="event-severity"></span>
+        </div>
+        <p class="event-story"></p>
+        <div class="event-tags"></div>
+        <div class="event-actions"></div>
+      </article>
+    </template>
+
+    <script type="module" src="/dashboard/app.js"></script>
+  </body>
+</html>

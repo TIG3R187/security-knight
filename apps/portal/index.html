@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security Knight Portal</title>
+    <link rel="icon" type="image/png" href="/portal/security-knight-icon.png" />
+    <link rel="stylesheet" href="/portal/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <img
+            src="/portal/security-knight-icon.png"
+            alt="Security Knight logo"
+            class="brand-logo"
+          />
+          <div>
+            <p class="brand-overline">Security Operations SaaS</p>
+            <p class="brand-title">Security Knight</p>
+          </div>
+        </div>
+
+        <nav class="topbar-nav" aria-label="Primary">
+          <a href="#about">About</a>
+          <a href="#benefits">How It Helps</a>
+          <a href="#targets">Target Users</a>
+          <a href="#uses">Use Cases</a>
+          <a href="#plans">Plans</a>
+          <a href="#docs">Docs</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="theme-switch" role="group" aria-label="Theme switcher">
+            <button class="theme-btn" type="button" data-theme-value="light">Light</button>
+            <button class="theme-btn" type="button" data-theme-value="dark">Dark</button>
+            <button class="theme-btn" type="button" data-theme-value="system">System</button>
+          </div>
+          <button id="sign-out" class="btn btn-muted" type="button">Sign Out</button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Shared Shielding For Real Operators</p>
+          <h1>Turn raw attacks into clear stories, faster response, and a stronger fleet.</h1>
+          <p class="hero-text">
+            Security Knight watches real server logs, turns technical threats into readable alerts,
+            and feeds a shared intelligence layer that helps paying customers block bad IPs before
+            the next hit lands.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#signup">Start Your Account</a>
+            <a class="btn btn-muted" href="#docs">Review Safe Deployment</a>
+          </div>
+          <div class="hero-badges">
+            <span class="badge">Nginx + Fail2Ban + SSH + Syslog</span>
+            <span class="badge">Discord + Telegram</span>
+            <span class="badge">Account-local and shared threat feeds</span>
+          </div>
+        </div>
+
+        <div class="hero-rail">
+          <article class="rail-card">
+            <p class="rail-kicker">What Customers Buy</p>
+            <h2>Not a bot. A managed security signal layer.</h2>
+            <ul class="rail-list">
+              <li>Readable incident stories instead of raw log spam</li>
+              <li>Customer-owned delivery into their own Discord or Telegram</li>
+              <li>Plan-based real-time blocking intelligence</li>
+              <li>One account across multiple servers</li>
+            </ul>
+          </article>
+          <article class="rail-card accent-card">
+            <p class="rail-kicker">Operational Model</p>
+            <p class="rail-copy">
+              The manager is the post office. It reads the customer destination saved on the
+              account and sends the alert there. The operator runs the service. The customer owns
+              the destination.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="about" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">About</p>
+          <h2>Security Knight exists to remove blind spots between log files and action.</h2>
+          <p class="section-copy">
+            Small teams and managed hosts often know attacks are happening, but they only see them
+            after digging through logs. Security Knight closes that gap by watching the server
+            directly, narrating what happened, and pushing updates to the channels the customer
+            already uses.
+          </p>
+        </div>
+        <div class="info-grid">
+          <article class="info-card">
+            <strong>Read local logs safely</strong>
+            <p>Agent sensors tail Nginx, Fail2Ban, auth, and syslog without probing the website.</p>
+          </article>
+          <article class="info-card">
+            <strong>Route to the right owner</strong>
+            <p>Discord and Telegram destinations are saved per customer account, not on the operator.</p>
+          </article>
+          <article class="info-card">
+            <strong>Learn across the fleet</strong>
+            <p>Guardian customers benefit from the shared blacklist while Knight keeps protection local to the account.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="benefits" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">How This Helps</p>
+          <h2>Security Knight is built for signal, context, and response speed.</h2>
+        </div>
+        <div class="benefit-grid">
+          <article class="benefit-card">
+            <strong>Reduce alert confusion</strong>
+            <p>Technical log noise becomes human-readable incident stories for operators and clients.</p>
+          </article>
+          <article class="benefit-card">
+            <strong>Protect multiple servers under one account</strong>
+            <p>Provision separate install keys per server while keeping one customer-level plan and destination setup.</p>
+          </article>
+          <article class="benefit-card">
+            <strong>See plan-based updates in real time</strong>
+            <p>Squire gets raw delivery, Knight gets local protection updates, and Guardian gets the shared shield feed.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="targets" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">Target Users</p>
+          <h2>Who this platform is for</h2>
+        </div>
+        <div class="target-grid">
+          <article class="target-card">
+            <strong>Indie hackers</strong>
+            <p>People who host their own apps and want readable attack visibility without building a SOC.</p>
+          </article>
+          <article class="target-card">
+            <strong>Managed service providers</strong>
+            <p>Teams that operate several customer servers and need clean account separation with shared controls.</p>
+          </article>
+          <article class="target-card">
+            <strong>Agencies and small SaaS teams</strong>
+            <p>Operators who need Telegram or Discord updates for incidents without living inside SSH sessions.</p>
+          </article>
+          <article class="target-card">
+            <strong>Hosts and resellers</strong>
+            <p>Businesses that can monetize the shared blacklist and customer-facing portal as part of their service.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="uses" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">Use Cases</p>
+          <h2>Where Security Knight fits immediately</h2>
+        </div>
+        <div class="use-grid">
+          <article class="use-card">
+            <strong>WordPress and CMS defense</strong>
+            <p>Spot repeated login sweeps, fake admin routes, and SSH brute-force attempts before the damage compounds.</p>
+          </article>
+          <article class="use-card">
+            <strong>Client fleet monitoring</strong>
+            <p>Give every customer their own delivery channel while your operator dashboard still keeps the full fleet visible.</p>
+          </article>
+          <article class="use-card">
+            <strong>Shared intelligence productization</strong>
+            <p>Guardian customers buy into a global bad-IP feed instead of only receiving isolated local alerts.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="plans" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">Plans</p>
+          <h2>Choose the delivery and protection model that matches the customer.</h2>
+          <p class="section-copy">
+            Squire opens instantly. Knight and Guardian go through secure hosted checkout before the
+            portal is activated.
+          </p>
+        </div>
+        <div id="plan-grid" class="plan-grid"></div>
+        <div id="plan-note" class="plan-note"></div>
+      </section>
+
+      <section id="docs" class="content-section">
+        <div class="section-heading">
+          <p class="kicker">Docs And Safe Deployment</p>
+          <h2>Install safely, understand plan updates, and keep the agent out of the way.</h2>
+        </div>
+        <div class="docs-grid">
+          <article class="doc-card">
+            <strong>Safe agent install</strong>
+            <p>
+              The agent tails local logs and sends outbound updates to the manager. It does not
+              crawl the customer website, brute-force services, or act like an inbound bot.
+            </p>
+            <a class="link" href="/docs-static/INSTALLATION.md" target="_blank" rel="noreferrer">Open installation guide</a>
+          </article>
+          <article class="doc-card">
+            <strong>Plan-based real-time updates</strong>
+            <p>
+              Squire receives raw alerts, Knight receives account-local protection updates, and
+              Guardian receives the full shared blacklist feed.
+            </p>
+            <a class="link" href="/docs-static/GETTING_STARTED.md" target="_blank" rel="noreferrer">Open getting started</a>
+          </article>
+          <article class="doc-card">
+            <strong>Fail2Ban safety</strong>
+            <p>
+              Security Knight reads existing logs. It does not attack localhost or the customer
+              app, so Fail2Ban should not classify the agent as an attacker on the customer host.
+            </p>
+            <a class="link" href="/docs-static/CUSTOMER_PORTAL.md" target="_blank" rel="noreferrer">Open customer portal docs</a>
+          </article>
+        </div>
+      </section>
+
+      <section id="signup" class="auth-shell">
+        <article class="card auth-card">
+          <div class="card-head">
+            <div>
+              <p class="kicker">New Customer</p>
+              <h2>Create your Security Knight account</h2>
+            </div>
+          </div>
+          <form id="signup-form" class="stack">
+            <label class="field">
+              <span>Company Name</span>
+              <input id="signup-company" type="text" placeholder="Acme Hosting" required />
+            </label>
+            <label class="field">
+              <span>Work Email</span>
+              <input id="signup-email" type="email" placeholder="ops@acme.com" required />
+            </label>
+            <label class="field">
+              <span>Plan</span>
+              <select id="signup-plan"></select>
+            </label>
+            <label class="field">
+              <span>First Server Name</span>
+              <input id="signup-server" type="text" placeholder="Acme Edge 1" />
+            </label>
+            <p id="signup-mode-copy" class="helper-copy">
+              Squire creates the account instantly. Paid plans redirect to checkout first.
+            </p>
+            <button id="signup-submit" class="btn btn-primary" type="submit">Create Free Account</button>
+          </form>
+        </article>
+
+        <article class="card auth-card">
+          <div class="card-head">
+            <div>
+              <p class="kicker">Existing Customer</p>
+              <h2>Open your portal</h2>
+            </div>
+          </div>
+          <form id="access-form" class="stack">
+            <label class="field">
+              <span>Portal Access Token</span>
+              <input
+                id="access-token"
+                type="password"
+                placeholder="sk_portal_..."
+                autocomplete="off"
+                required
+              />
+            </label>
+            <button class="btn btn-primary" type="submit">Unlock Portal</button>
+          </form>
+          <p class="helper-copy">
+            This is the customer token Security Knight gives you after signup. Keep it private.
+          </p>
+        </article>
+      </section>
+
+      <p id="status-line" class="status-line">Loading plans...</p>
+
+      <main id="portal-app" class="portal-app hidden">
+        <section class="metric-grid" id="metric-grid"></section>
+
+        <section class="grid-two">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <p class="kicker">Account</p>
+                <h2>Your plan and destination settings</h2>
+              </div>
+            </div>
+            <div id="account-summary" class="summary-stack"></div>
+            <form id="settings-form" class="stack">
+              <label class="field">
+                <span>Company Name</span>
+                <input id="settings-company" type="text" />
+              </label>
+              <label class="field">
+                <span>Work Email</span>
+                <input id="settings-email" type="email" />
+              </label>
+              <label class="field">
+                <span>Discord Channel ID</span>
+                <input id="settings-discord" type="text" placeholder="123456789012345678" />
+              </label>
+              <label class="field">
+                <span>Telegram Chat ID</span>
+                <input id="settings-telegram" type="text" placeholder="123456789 or -100..." />
+              </label>
+              <button class="btn btn-primary" type="submit">Save Settings</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <p class="kicker">Onboarding</p>
+                <h2>Install your Knight agent</h2>
+              </div>
+            </div>
+            <div id="install-panel" class="install-panel">
+              <p class="helper-copy">
+                Provision a server below. Security Knight will generate the exact agent API key
+                for that machine.
+              </p>
+              <pre id="install-command" class="code-block">No server provisioned yet.</pre>
+            </div>
+            <div id="telegram-panel" class="telegram-panel"></div>
+            <div class="token-card">
+              <p class="token-label">Portal Access Token</p>
+              <code id="portal-token" class="token-value"></code>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid-two">
+          <article class="card">
+            <div class="card-head split-head">
+              <div>
+                <p class="kicker">Servers</p>
+                <h2>Your connected fleet</h2>
+              </div>
+              <form id="server-form" class="inline-form">
+                <input id="server-name" type="text" placeholder="New VPS name" required />
+                <button class="btn btn-primary" type="submit">Add Server</button>
+              </form>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Server</th>
+                    <th>Status</th>
+                    <th>Plan</th>
+                    <th>Last Seen</th>
+                    <th>Install Key</th>
+                  </tr>
+                </thead>
+                <tbody id="servers-body"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <p class="kicker">Protection Feed</p>
+                <h2>What your agents will block</h2>
+              </div>
+            </div>
+            <div id="protection-feed" class="feed-list"></div>
+          </article>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="kicker">Recent Incidents</p>
+              <h2>Your attack timeline</h2>
+            </div>
+          </div>
+          <div id="events-feed" class="events-feed"></div>
+        </section>
+      </main>
+    </div>
+
+    <template id="plan-card-template">
+      <article class="plan-card">
+        <div class="plan-head">
+          <div>
+            <p class="plan-name"></p>
+            <p class="plan-price"></p>
+          </div>
+          <span class="plan-badge"></span>
+        </div>
+        <ul class="plan-facts"></ul>
+        <button class="btn btn-primary plan-select" type="button"></button>
+      </article>
+    </template>
+
+    <template id="metric-template">
+      <article class="metric-card">
+        <p class="metric-label"></p>
+        <p class="metric-value"></p>
+        <p class="metric-subtext"></p>
+      </article>
+    </template>
+
+    <script type="module" src="/portal/app.js"></script>
+  </body>
+</html>
