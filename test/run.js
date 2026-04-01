@@ -668,6 +668,8 @@ addTest("customer settings propagate destinations and customer overview stays ac
   const { service } = createTestService({
     clients: []
   });
+  const firstEventTime = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const secondEventTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 
   const signup = await service.createCustomerSignup({
     companyName: "Blue Harbor",
@@ -692,7 +694,7 @@ addTest("customer settings propagate destinations and customer overview stays ac
     report: {
       source: "authlog",
       ip: "203.0.113.111",
-      matchedAt: "2026-03-29T01:00:00.000Z",
+      matchedAt: firstEventTime,
       rawLine: "Failed password",
       metadata: {
         sensorId: "authlog",
@@ -714,7 +716,7 @@ addTest("customer settings propagate destinations and customer overview stays ac
     report: {
       source: "authlog",
       ip: "198.51.100.44",
-      matchedAt: "2026-03-29T01:05:00.000Z",
+      matchedAt: secondEventTime,
       rawLine: "Failed password",
       metadata: {
         sensorId: "authlog",
@@ -754,6 +756,65 @@ addTest("customer portal provisioning respects plan server caps", async () => {
       name: "Solo 2"
     }),
     /Plan limit reached/
+  );
+});
+
+addTest("customer workspace can delete one server without affecting another", async () => {
+  const { service } = createTestService({
+    clients: []
+  });
+
+  const signup = await service.createCustomerSignup({
+    companyName: "Delete Test",
+    contactEmail: "ops@delete.test",
+    plan: "guardian",
+    firstServerName: "Delete Node 1"
+  });
+
+  const secondServer = await service.provisionCustomerServer({
+    accessToken: signup.account.portalAccessToken,
+    name: "Delete Node 2"
+  });
+
+  const deleted = await service.deleteCustomerServer({
+    accessToken: signup.account.portalAccessToken,
+    serverId: secondServer.id
+  });
+
+  const overview = await service.getCustomerPortalOverview({
+    accessToken: signup.account.portalAccessToken,
+    windowHours: 24
+  });
+
+  assert.equal(deleted.id, secondServer.id);
+  assert.equal(overview.servers.length, 1);
+  assert.equal(overview.servers[0].name, "Delete Node 1");
+});
+
+addTest("customer workspace can delete the full account and invalidate access", async () => {
+  const { service } = createTestService({
+    clients: []
+  });
+
+  const signup = await service.createCustomerSignup({
+    companyName: "Delete Account Co",
+    contactEmail: "ops@delete-account.test",
+    plan: "squire",
+    firstServerName: "Delete Account Node"
+  });
+
+  const deleted = await service.deleteCustomerAccount({
+    accessToken: signup.account.portalAccessToken
+  });
+
+  assert.equal(deleted.accountCode, signup.account.accountCode);
+
+  await assert.rejects(
+    service.getCustomerPortalOverview({
+      accessToken: signup.account.portalAccessToken,
+      windowHours: 24
+    }),
+    /Invalid customer access token/
   );
 });
 

@@ -7,8 +7,9 @@ Today the platform includes:
 - Linux agents for `nginx`, `fail2ban`, `authlog`, and `syslog`
 - a Node/Express manager
 - a production entrypoint via `npm start` for Railway or any Node host
-- a customer portal served by the manager at `/portal/`
-- a browser dashboard served by the manager at `/dashboard/`
+- a public landing site at `/`
+- a customer app served by the manager at `/app/`
+- an operator dashboard served by the manager at `/ops/`
 - Discord and Telegram delivery
 - Supabase-backed threat history and blacklist storage
 - plan-aware protection tiers: `squire`, `knight`, and `guardian`
@@ -53,12 +54,12 @@ Today the platform includes:
 4. Create `public.clients` rows with `plan`, `account_code`, and API keys
 5. Install the agent on each Linux VPS
 6. Validate that events appear in Discord / Telegram and in `public.threat_events`
-7. Open `/portal/` for customer onboarding or `/dashboard/` for operator oversight
+7. Open `/` for the public site, `/app/` for customer onboarding, or `/ops/` for operator oversight
 
 ## Docs
 
 - [Getting Started](c:/Users/USER/Documents/security knight/docs/GETTING_STARTED.md)
-- [Customer Portal](c:/Users/USER/Documents/security knight/docs/CUSTOMER_PORTAL.md)
+- [Customer App](c:/Users/USER/Documents/security knight/docs/CUSTOMER_PORTAL.md)
 - [Plans and Entitlements](c:/Users/USER/Documents/security knight/docs/PLANS.md)
 - [Installation Guide](c:/Users/USER/Documents/security knight/docs/INSTALLATION.md)
 - [Deployment Notes](c:/Users/USER/Documents/security knight/docs/DEPLOYMENT.md)

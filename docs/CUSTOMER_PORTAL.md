@@ -1,92 +1,106 @@
-# Customer Portal
+# Customer App Guide
 
-Security Knight now has two surfaces:
+The customer app is where you manage your Security Knight workspace after signup or checkout.
 
-- `/portal/`: customer-facing signup and account portal
-- `/dashboard/`: operator/admin dashboard
+## What you can do inside the app
 
-## Customer Flow
+- create or reopen your workspace
+- save your Discord and Telegram destinations
+- provision a unique key for each server
+- copy the install command for Linux
+- see recent incidents and threat activity
+- review your protection feed if your plan includes it
 
-1. A customer opens `/portal/`
-2. They choose `Squire`, `Knight`, or `Guardian`
-3. `Squire` signs up instantly and gets a private `portal_access_token`
-4. `Knight` and `Guardian` are redirected to hosted Lemon Squeezy checkout
-5. After the Lemon Squeezy webhook confirms payment, the customer account is activated automatically
-6. The customer provisions one or more server install keys
-7. They run the Linux installer on each VPS with that server key
-8. They set their own Discord channel ID and/or Telegram chat ID in the portal
-9. Alerts are delivered to that customer's own destinations
+## How sign-in works today
 
-## Important Model
+Security Knight currently uses:
 
-- `customer_accounts`: the business/customer account
-- `clients`: individual agent/server records under that account
-- `portal_access_token`: the customer login token for `/portal/`
-- `api_key`: the per-server agent key used by the Linux agent
+- your work email
+- your account access key
 
-This means Security Knight no longer needs the operator to be the message destination.
+Keep that access key private. It is the credential that opens your workspace until full email-based authentication is added.
 
-## New Customer Endpoints
+## Integrations
 
-- `POST /api/v1/customer/signup`
-- `POST /api/v1/billing/checkout`
-- `GET /api/v1/billing/session`
-- `GET /api/v1/customer/overview`
-- `PATCH /api/v1/customer/settings`
-- `POST /api/v1/customer/servers`
+Inside the app you can save:
 
-Customer auth uses:
+- `Discord Channel ID`
+- `Telegram Chat ID`
 
-```text
-x-customer-access-token
-```
+Plan behavior:
 
-## Telegram Delivery
+- `Squire`
+  - Discord only
 
-Telegram is still delivered by your single global Security Knight bot, but the destination is the customer's own chat ID.
+- `Knight`
+  - Discord and Telegram
 
-Customers can use:
+- `Guardian`
+  - Discord and Telegram
 
-- a private 1:1 chat with the bot
-- a team group where the bot has been added
+If Telegram is not included on your plan, the field stays visible but locked.
 
-The `telegram_chat_id` saved on the customer account is copied to that account's servers so messages go to the customer, not the platform operator.
+## Servers
 
-If you set `TELEGRAM_BOT_USERNAME`, the portal shows a direct `t.me/...` link to your official bot.
+The `Servers` section is where you:
 
-## Lemon Squeezy Setup
+1. add a new VPS or server
+2. receive a unique install key
+3. copy the install command for that machine
 
-Paid checkout requires these manager env vars:
+Every monitored server should have its own server key.
 
-- `LEMON_SQUEEZY_API_KEY`
-- `LEMON_SQUEEZY_STORE_ID`
-- `LEMON_SQUEEZY_KNIGHT_VARIANT_ID`
-- `LEMON_SQUEEZY_GUARDIAN_VARIANT_ID`
-- `LEMON_SQUEEZY_WEBHOOK_SECRET`
+## Threat radar
 
-Webhook target:
+The radar gives you a quick visual read on where recent activity is coming from across your workspace.
 
-```text
-POST /api/v1/webhooks/lemonsqueezy
-```
+Use it to spot:
 
-The manager verifies the `X-Signature` header against the raw request body before activating the paid account.
+- repeated attacks against one server
+- a burst of activity across multiple sensors
+- whether incidents are mostly network-facing or system-facing
 
-## About `PARTNER_API_KEYS`
+## Recent incidents
 
-`PARTNER_API_KEYS` is optional.
+The incident feed shows the latest events Security Knight has processed for your account.
 
-It does **not** affect the customer portal, signup, checkout, Discord delivery, or Telegram delivery.
+For each incident, you can see:
 
-It only exists for a future B2B/export scenario where Security Knight sells or exposes the shared blacklist to external partners through the partner API.
+- which server reported it
+- which source triggered it
+- when it happened
+- the generated story or raw alert, depending on your plan
 
-## Current Onboarding Boundary
+## Protection feed
 
-The customer portal provisions real server API keys and install instructions, but the current Linux installer still expects the Security Knight repo to already exist on the VPS.
+Protection feed behavior depends on your plan:
 
-So the current install experience is:
+- `Squire`
+  - no protection feed
 
-1. Clone the Security Knight repo onto the server
-2. Run the generated `install-agent.sh` command from the portal
+- `Knight`
+  - account-level protection only
 
-The next deployment step can improve this into a full remote bootstrap installer.
+- `Guardian`
+  - account-level protection plus shared global blacklist entries
+
+## Telegram setup
+
+If your plan includes Telegram:
+
+1. message the official Security Knight bot
+2. get your Telegram chat ID or group chat ID
+3. paste that value into the customer app
+4. save your settings
+
+Once saved, Telegram alerts go to your own chat or group.
+
+## Good first checklist
+
+1. Open your workspace.
+2. Save your Discord channel ID.
+3. Save your Telegram chat ID if your plan allows it.
+4. Add your first server.
+5. Run the install command on that Linux machine.
+6. Trigger one test event.
+7. Confirm the incident appears in the app and your alert destination.

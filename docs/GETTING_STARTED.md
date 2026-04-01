@@ -1,69 +1,76 @@
-# Getting Started
+# Getting Started With Security Knight
 
-Security Knight has two moving parts:
+Security Knight helps you watch real server activity without living inside raw logs all day.
 
-- The **manager** accepts events, writes data to Supabase, scores bad IPs, and sends alerts.
-- The **agent** runs on each Linux server and tails enabled sensors.
+## What the product does
 
-## The Operator Flow
+- Reads supported server logs from your Linux machine
+- Turns threat activity into alerts your team can understand
+- Sends those alerts to your own Discord or Telegram destination
+- Shows your incidents, server status, and threat radar inside the customer app
 
-1. Choose a plan: `squire`, `knight`, or `guardian`.
-2. Create or onboard the customer in `/portal/` or via `customer_accounts`.
-3. Create one `public.clients` row per monitored server.
-4. Reuse the same `account_code` across all servers owned by the same customer.
-5. Install the agent on each Linux server with that row's `api_key`.
-6. Watch alerts land in the customer's own Discord and, for paid tiers, Telegram.
-7. Inspect `public.threat_events`, `public.global_blacklist`, `/portal/`, and `/dashboard/`.
+## Choose the plan that fits your team
 
-## Current Sensors
+- `Squire`
+  - 1 server
+  - Discord delivery
+  - raw alert delivery
 
-- `nginx`
-- `fail2ban`
-- `authlog`
-- `syslog`
+- `Knight`
+  - up to 5 servers
+  - Discord and Telegram
+  - AI security stories
+  - account-level protection feed
 
-Default enabled sensors:
+- `Guardian`
+  - up to 20 servers
+  - Discord and Telegram
+  - AI security stories
+  - shared global blacklist protection
 
-```env
-ENABLED_SENSORS=nginx,fail2ban
-```
+## What happens after signup
 
-Full sensor set:
+1. Choose your plan from the public site.
+2. Open the customer app.
+3. Create your workspace if you are starting on `Squire`, or complete checkout if you chose a paid plan.
+4. Save your account access key somewhere safe.
+5. Link your Discord channel and, if your plan includes it, your Telegram chat or group.
+6. Provision a server key and install the agent on your Linux server.
+7. Watch incidents appear in your workspace and arrive in your chosen destination.
 
-```env
-ENABLED_SENSORS=nginx,fail2ban,authlog,syslog
-```
+## Where alerts go
 
-## Current Destinations
+Alerts go to the destination saved on **your account**.
 
-- Discord
-- Telegram
+- Discord alerts go to the channel ID you save in the customer app
+- Telegram alerts go to the chat ID you save in the customer app
 
-Slack is intentionally deferred for a later pass.
+Security Knight sends the message, but the destination belongs to your team, not to the platform operator.
 
-## Real-Time Plan Behavior
+## What you can see inside the customer app
 
-- `squire`
-  - receives raw alerts
-  - no protection feed
+- plan and billing status
+- linked Discord and Telegram destinations
+- provisioned server keys
+- install instructions for Linux
+- threat radar
+- recent incidents
+- protection feed entries for eligible plans
 
-- `knight`
-  - receives AI stories
-  - receives account-local protection updates
+## How the protection feed works
 
-- `guardian`
-  - receives AI stories
-  - receives account-local protection updates
-  - receives shared global blacklist updates
+- `Squire` does not include a protection feed
+- `Knight` receives protection updates based on activity seen inside its own account
+- `Guardian` receives account-level protection plus shared network intelligence when an IP is promoted to the global blacklist
 
-## Shared Shield Logic
+## Safety note
 
-- Every IP-based event updates `public.global_blacklist`.
-- `GLOBAL_THREAT_MIN_DISTINCT_CLIENTS` and `GLOBAL_THREAT_WINDOW_HOURS` decide when an IP becomes a shared global threat.
-- `squire` gets no protection feed.
-- `knight` gets account-local protection only.
-- `guardian` gets account-local protection plus the shared global blacklist.
+The Security Knight agent does **not** crawl your website or brute-force your SSH service.
 
-## Safety Note
+It only:
 
-The agent does not probe the customer's website or SSH service. It tails local logs and reports outbound to the manager. That is why local Fail2Ban on the customer server should not classify the agent itself as an attacker.
+- reads local log files
+- sends outbound reports to the manager
+- polls for protection updates
+
+That means the agent itself should not look like an attacker to your local Fail2Ban setup.

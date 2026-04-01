@@ -520,6 +520,57 @@ class MemoryStorage {
     return normalizeClientRecord(client, this.countActiveServers(accountCode));
   }
 
+  async deleteClientForAccount({ accountCode, clientId }) {
+    const index = this.clients.findIndex(
+      (client) =>
+        client.id === clientId &&
+        (client.accountCode || client.account_code || client.id) === accountCode
+    );
+
+    if (index === -1) {
+      return null;
+    }
+
+    const [removed] = this.clients.splice(index, 1);
+    this.events = this.events.filter(
+      (event) => (event.clientId || event.client_id) !== removed.id
+    );
+
+    return normalizeClientRecord(removed, this.countActiveServers(accountCode));
+  }
+
+  async deleteCustomerAccount({ accountCode }) {
+    const account = this.getAccount(accountCode);
+
+    if (!account) {
+      return null;
+    }
+
+    const clientIds = this.clients
+      .filter((client) => (client.accountCode || client.account_code || client.id) === accountCode)
+      .map((client) => client.id);
+
+    this.clients = this.clients.filter(
+      (client) => (client.accountCode || client.account_code || client.id) !== accountCode
+    );
+    this.events = this.events.filter(
+      (event) => !clientIds.includes(event.clientId || event.client_id)
+    );
+
+    for (const [token, session] of this.billingSessions.entries()) {
+      if (
+        session.accountCode === accountCode ||
+        String(session.contactEmail || "").toLowerCase() ===
+          String(account.contactEmail || "").toLowerCase()
+      ) {
+        this.billingSessions.delete(token);
+      }
+    }
+
+    this.accounts.delete(accountCode);
+    return normalizeCustomerAccount(account, 0);
+  }
+
   async createBillingSession({ companyName, contactEmail, requestedPlan, firstServerName }) {
     const session = normalizeBillingSession({
       id: randomUUID(),
@@ -1177,6 +1228,67 @@ class SupabaseStorage {
       },
       activeServerCount
     );
+  }
+
+  async deleteClientForAccount({ accountCode, clientId }) {
+    const existingClients = await this.listAccountClients({
+      accountCode,
+      limit: 1000
+    });
+    const target = existingClients.find((client) => client.id === clientId);
+
+    if (!target) {
+      return null;
+    }
+
+    const { error } = await this.client
+      .from("clients")
+      .delete()
+      .eq("account_code", accountCode)
+      .eq("id", clientId);
+
+    if (error) {
+      throw error;
+    }
+
+    return target;
+  }
+
+  async deleteCustomerAccount({ accountCode }) {
+    const account = await this.getCustomerAccountByAccountCode(accountCode);
+
+    if (!account) {
+      return null;
+    }
+
+    const { error: clientsError } = await this.client
+      .from("clients")
+      .delete()
+      .eq("account_code", accountCode);
+
+    if (clientsError) {
+      throw clientsError;
+    }
+
+    const { error: billingError } = await this.client
+      .from("billing_sessions")
+      .delete()
+      .eq("account_code", accountCode);
+
+    if (billingError) {
+      throw billingError;
+    }
+
+    const { error: accountError } = await this.client
+      .from("customer_accounts")
+      .delete()
+      .eq("account_code", accountCode);
+
+    if (accountError) {
+      throw accountError;
+    }
+
+    return account;
   }
 
   async createBillingSession({ companyName, contactEmail, requestedPlan, firstServerName }) {

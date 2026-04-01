@@ -7,8 +7,8 @@ The goal is to reduce buyer hesitation and avoid looking unprepared once access 
 ## Product Proof
 
 - live public product URL
-- working `/portal/` link
-- working `/dashboard/` link
+- working `/app/` link
+- working `/ops/` link
 - screenshots of:
   - landing / portal
   - plan section

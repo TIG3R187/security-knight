@@ -28,8 +28,9 @@ Deploy the **manager service** to Railway.
 That single Railway service includes:
 
 - the Express API
-- the customer portal at `/portal/`
-- the operator dashboard at `/dashboard/`
+- the public site at `/`
+- the customer app at `/app/`
+- the operator dashboard at `/ops/`
 - Lemon Squeezy webhook handling
 - Discord and Telegram delivery
 - the shared blacklist API
@@ -73,13 +74,14 @@ Recommended public URL shape:
 https://security-knight-production.up.railway.app
 ```
 
-Or use your own custom domain and set:
+Or use your own custom domains and set:
 
 ```env
-PUBLIC_MANAGER_URL=https://your-domain.com
+MANAGER_BASE_URL=https://app.your-domain.com
+PUBLIC_SITE_URL=https://your-domain.com
 ```
 
-If `PUBLIC_MANAGER_URL` is not set, the manager can fall back to `RAILWAY_PUBLIC_DOMAIN`.
+If `MANAGER_BASE_URL` is not set, the manager can fall back to `RAILWAY_PUBLIC_DOMAIN`.
 
 ## Manager
 
@@ -97,14 +99,15 @@ Recommended production shape:
 The operator dashboard is served directly by the manager at:
 
 ```text
-https://manager.example.com/dashboard/
+https://manager.example.com/ops/
 ```
 
 Required manager env:
 
 ```env
 PORT=4000
-PUBLIC_MANAGER_URL=https://your-domain.com
+MANAGER_BASE_URL=https://app.your-domain.com
+PUBLIC_SITE_URL=https://your-domain.com
 MANAGER_ADMIN_KEY=change-me
 PARTNER_API_KEYS=
 SUPABASE_URL=...
@@ -139,7 +142,7 @@ https://your-domain.com/api/v1/webhooks/lemonsqueezy
 ```
 
 8. Re-run `supabase/schema.sql` against Supabase.
-9. Test `/portal/` and `/dashboard/`.
+9. Test `/`, `/app/`, and `/ops/`.
 
 ## Agent
 

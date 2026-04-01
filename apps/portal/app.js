@@ -1,9 +1,27 @@
 const ACCESS_TOKEN_KEY = "security-knight-customer-token";
+const ACCESS_EMAIL_KEY = "security-knight-customer-email";
 const PENDING_BILLING_SESSION_KEY = "security-knight-billing-session";
 const THEME_KEY = "security-knight-customer-theme";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const THEATER_VIEWBOX = {
+  width: 1000,
+  height: 620
+};
+const THEATER_CORE = {
+  x: 534,
+  y: 326
+};
+const THEATER_SECTORS = [
+  { x: 170, y: 166, spreadX: 122, spreadY: 74, controlX: 34, controlY: -62 },
+  { x: 234, y: 432, spreadX: 102, spreadY: 92, controlX: 24, controlY: 70 },
+  { x: 452, y: 150, spreadX: 88, spreadY: 70, controlX: -20, controlY: -70 },
+  { x: 608, y: 394, spreadX: 96, spreadY: 86, controlX: -36, controlY: 42 },
+  { x: 808, y: 206, spreadX: 126, spreadY: 82, controlX: 70, controlY: -30 }
+];
 
 const state = {
   accessToken: localStorage.getItem(ACCESS_TOKEN_KEY) || "",
+  accessEmail: localStorage.getItem(ACCESS_EMAIL_KEY) || "",
   pendingBillingSessionToken: localStorage.getItem(PENDING_BILLING_SESSION_KEY) || "",
   theme: localStorage.getItem(THEME_KEY) || "system",
   plans: [],
@@ -12,6 +30,13 @@ const state = {
     provider: "manual",
     checkoutEnabled: false,
     partnerApiOptional: true
+  },
+  links: {
+    customerAppUrl: `${window.location.origin}/app/`,
+    managerBaseUrl: window.location.origin,
+    publicSiteUrl: window.location.origin,
+    installScriptUrl: `${window.location.origin}/install-agent.sh`,
+    docsBaseUrl: `${window.location.origin}/docs/`
   }
 };
 
@@ -21,15 +46,14 @@ const elements = {
   signupEmail: document.querySelector("#signup-email"),
   signupPlan: document.querySelector("#signup-plan"),
   signupServer: document.querySelector("#signup-server"),
+  signupModeCopy: document.querySelector("#signup-mode-copy"),
+  signupSubmit: document.querySelector("#signup-submit"),
   accessForm: document.querySelector("#access-form"),
+  accessEmail: document.querySelector("#access-email"),
   accessToken: document.querySelector("#access-token"),
   signOut: document.querySelector("#sign-out"),
   statusLine: document.querySelector("#status-line"),
   portalApp: document.querySelector("#portal-app"),
-  planGrid: document.querySelector("#plan-grid"),
-  planNote: document.querySelector("#plan-note"),
-  signupModeCopy: document.querySelector("#signup-mode-copy"),
-  signupSubmit: document.querySelector("#signup-submit"),
   metricGrid: document.querySelector("#metric-grid"),
   accountSummary: document.querySelector("#account-summary"),
   settingsForm: document.querySelector("#settings-form"),
@@ -37,6 +61,8 @@ const elements = {
   settingsEmail: document.querySelector("#settings-email"),
   settingsDiscord: document.querySelector("#settings-discord"),
   settingsTelegram: document.querySelector("#settings-telegram"),
+  settingsHelper: document.querySelector("#settings-helper"),
+  deleteAccount: document.querySelector("#delete-account"),
   serverForm: document.querySelector("#server-form"),
   serverName: document.querySelector("#server-name"),
   serversBody: document.querySelector("#servers-body"),
@@ -46,9 +72,10 @@ const elements = {
   telegramPanel: document.querySelector("#telegram-panel"),
   portalToken: document.querySelector("#portal-token"),
   themeButtons: [...document.querySelectorAll(".theme-btn")],
-  planTemplate: document.querySelector("#plan-card-template"),
   metricTemplate: document.querySelector("#metric-template"),
-  authShell: document.querySelector(".auth-shell")
+  authShell: document.querySelector(".auth-shell"),
+  theaterArcs: document.querySelector("#theater-arcs"),
+  theaterPips: document.querySelector("#theater-pips")
 };
 
 function setStatus(message, type = "") {
@@ -58,6 +85,28 @@ function setStatus(message, type = "") {
 
 function saveTheme() {
   localStorage.setItem(THEME_KEY, state.theme);
+}
+
+function persistPendingBillingSession() {
+  if (state.pendingBillingSessionToken) {
+    localStorage.setItem(PENDING_BILLING_SESSION_KEY, state.pendingBillingSessionToken);
+  } else {
+    localStorage.removeItem(PENDING_BILLING_SESSION_KEY);
+  }
+}
+
+function persistAccessState() {
+  if (state.accessToken) {
+    localStorage.setItem(ACCESS_TOKEN_KEY, state.accessToken);
+  } else {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+  }
+
+  if (state.accessEmail) {
+    localStorage.setItem(ACCESS_EMAIL_KEY, state.accessEmail);
+  } else {
+    localStorage.removeItem(ACCESS_EMAIL_KEY);
+  }
 }
 
 function getResolvedTheme() {
@@ -76,18 +125,6 @@ function applyTheme() {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   }
-}
-
-function persistPendingBillingSession() {
-  if (state.pendingBillingSessionToken) {
-    localStorage.setItem(PENDING_BILLING_SESSION_KEY, state.pendingBillingSessionToken);
-  } else {
-    localStorage.removeItem(PENDING_BILLING_SESSION_KEY);
-  }
-}
-
-function getPlanById(planId) {
-  return state.plans.find((plan) => plan.id === planId) || null;
 }
 
 function withHeaders(headers = {}) {
@@ -134,71 +171,49 @@ function formatTime(value) {
   }).format(new Date(value));
 }
 
+function hashString(value) {
+  let hash = 0;
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+  }
+
+  return hash;
+}
+
+function hashUnit(hash, shift = 0) {
+  return ((hash >>> shift) % 1000) / 1000;
+}
+
+function severityClass(value) {
+  return ["critical", "high", "medium", "info"].includes(value) ? value : "info";
+}
+
+function getPlanById(planId) {
+  return state.plans.find((plan) => plan.id === planId) || null;
+}
+
 function renderPlans(plans) {
-  elements.planGrid.innerHTML = "";
   elements.signupPlan.innerHTML = "";
 
   for (const plan of plans) {
-    const card = cloneTemplate(elements.planTemplate);
-    card.querySelector(".plan-name").textContent = plan.name;
-    card.querySelector(".plan-price").textContent =
-      plan.priceUsdMonthly === 0 ? "$0/month" : `$${plan.priceUsdMonthly}/month`;
-    card.querySelector(".plan-badge").textContent = `${plan.maxServers} server${plan.maxServers === 1 ? "" : "s"}`;
-
-    const facts = [
-      plan.aiStories ? "AI security stories" : "Raw log delivery",
-      `Channels: ${Object.entries(plan.channels)
-        .filter(([, enabled]) => enabled)
-        .map(([channel]) => titleCase(channel))
-        .join(", ")}`,
-      `Protection: ${plan.sharedBlacklist ? "Shared global shield" : plan.localProtection ? "Account-local shield" : "None"}`
-    ];
-
-    const list = card.querySelector(".plan-facts");
-
-    for (const fact of facts) {
-      const item = document.createElement("li");
-      item.textContent = fact;
-      list.append(item);
-    }
-
-    const button = card.querySelector(".plan-select");
-    const isFree = plan.priceUsdMonthly === 0;
-    button.textContent = isFree
-      ? "Start Free"
-      : plan.checkoutEnabled
-        ? `Choose ${plan.name}`
-        : "Checkout Unavailable";
-    button.disabled = !isFree && !plan.checkoutEnabled;
-    button.addEventListener("click", () => {
-      elements.signupPlan.value = plan.id;
-      updateSignupMode();
-      document.querySelector("#signup")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-
-    elements.planGrid.append(card);
-
     const option = document.createElement("option");
     option.value = plan.id;
     option.textContent = `${plan.name} ${plan.priceUsdMonthly === 0 ? "($0)" : `($${plan.priceUsdMonthly}/mo)`}`;
     elements.signupPlan.append(option);
   }
-
-  elements.planNote.textContent = state.billing.checkoutEnabled
-    ? "Paid plans are routed through Lemon Squeezy checkout. PARTNER_API_KEYS is optional and only applies to future wholesale blacklist export, not normal customer signup."
-    : "Only Squire can be activated right now because Lemon Squeezy checkout has not been configured on this manager yet. PARTNER_API_KEYS is optional and unrelated to customer signup.";
 }
 
 function updateSignupMode() {
   const plan = getPlanById(elements.signupPlan.value);
   const isFree = !plan || plan.priceUsdMonthly === 0;
 
-  elements.signupSubmit.textContent = isFree ? "Create Free Account" : "Continue To Checkout";
+  elements.signupSubmit.textContent = isFree ? "Create Free Workspace" : "Continue To Checkout";
   elements.signupModeCopy.textContent = isFree
-    ? "Squire opens instantly and gives the customer a portal token right away."
+    ? "Squire opens the workspace instantly and reveals the access key right away."
     : plan.checkoutEnabled
-      ? `${plan.name} uses hosted Lemon Squeezy checkout first. After payment, the portal activates automatically.`
-      : `${plan.name} needs Lemon Squeezy configuration on the manager before checkout can open.`;
+      ? `${plan.name} continues to hosted checkout first, then returns to this app for onboarding.`
+      : `${plan.name} cannot open checkout until billing is configured on the manager.`;
 }
 
 function renderMetricCards(overview) {
@@ -206,9 +221,13 @@ function renderMetricCards(overview) {
 
   const metrics = [
     ["Plan", titleCase(overview.account.plan), `${overview.account.features.maxServers} server cap`],
-    ["Servers", String(overview.account.activeServerCount), "Provisioned under this account"],
+    ["Servers", String(overview.account.activeServerCount), "Provisioned under this workspace"],
     ["Incidents", String(overview.summary.incidents), `Last ${overview.summary.windowHours} hours`],
-    ["Protection Feed", String(overview.summary.protectionEntries), "IPs your agents can block"]
+    [
+      "Protection Feed",
+      overview.account.features.localProtection ? String(overview.summary.protectionEntries) : "Locked",
+      overview.account.features.sharedBlacklist ? "Shared shield active" : overview.account.features.localProtection ? "Account-local shield" : "Upgrade to unlock"
+    ]
   ];
 
   for (const [label, value, subtext] of metrics) {
@@ -229,11 +248,26 @@ function renderAccountSummary(overview) {
   elements.settingsTelegram.value = account.telegramChatId || "";
   elements.portalToken.textContent = account.portalAccessToken;
 
+  const destinations = [];
+
+  if (account.discordChannelId) {
+    destinations.push("Discord linked");
+  }
+
+  if (account.features.channels.telegram) {
+    destinations.push(account.telegramChatId ? "Telegram linked" : "Telegram available");
+  } else {
+    destinations.push("Telegram locked on this plan");
+  }
+
   const rows = [
     ["Company", account.companyName],
-    ["Plan", `${titleCase(account.plan)} · ${account.billingStatus}`],
-    ["Destinations", `${account.discordChannelId ? "Discord configured" : "Discord not set"} · ${account.telegramChatId ? "Telegram configured" : "Telegram not set"}`],
-    ["Fleet State", `${overview.summary.onlineServers} online · ${overview.summary.staleServers} stale · ${overview.summary.offlineServers + overview.summary.neverSeenServers} offline/not seen`]
+    ["Plan", `${titleCase(account.plan)} · ${titleCase(account.billingStatus)}`],
+    ["Destinations", destinations.join(" · ")],
+    [
+      "Workspace Links",
+      `Site ${state.links.publicSiteUrl} · App ${state.links.customerAppUrl} · Docs ${state.links.docsBaseUrl}`
+    ]
   ];
 
   for (const [label, value] of rows) {
@@ -242,6 +276,11 @@ function renderAccountSummary(overview) {
     row.innerHTML = `<strong>${label}</strong><span class="summary-value">${value}</span>`;
     elements.accountSummary.append(row);
   }
+
+  elements.settingsTelegram.disabled = !account.features.channels.telegram;
+  elements.settingsHelper.textContent = account.features.channels.telegram
+    ? "Telegram is available on this plan. Message your bot or group, collect the chat ID, and save it here."
+    : "Telegram delivery is not included on Squire. Upgrade to Knight or Guardian to unlock it.";
 }
 
 function buildInstallCommand(overview, server) {
@@ -250,34 +289,39 @@ function buildInstallCommand(overview, server) {
   }
 
   return [
-    "# Current installer expects a checked-out Security Knight repo on the VPS",
-    `sudo bash scripts/linux/install-agent.sh --manager-url ${overview.onboarding.managerUrl} --api-key ${server.apiKey}`
+    "# Run this on the Linux server after the repo is present",
+    `sudo bash scripts/linux/install-agent.sh --manager-url ${overview.onboarding.managerBaseUrl} --api-key ${server.apiKey}`
   ].join("\n");
 }
 
 function renderTelegramPanel(overview) {
   const account = overview.account;
   const username = overview.onboarding.telegramBotUsername;
-  const targetState = account.telegramChatId
+
+  if (!account.features.channels.telegram) {
+    elements.telegramPanel.innerHTML =
+      '<div class="summary-row"><strong>Telegram</strong><span class="summary-value">Locked on this plan</span></div>';
+    return;
+  }
+
+  const stateCopy = account.telegramChatId
     ? `Telegram is connected to chat ${account.telegramChatId}.`
     : "Telegram is not connected yet.";
-
-  const parts = [
-    `<div class="summary-row"><strong>Telegram Delivery</strong><span class="summary-value">${targetState}</span></div>`,
-    `<p class="small-copy">Use a private chat for personal delivery or a group chat for your whole team. Messages go to the chat ID saved on your own account, not to the Security Knight operator.</p>`
+  const pieces = [
+    `<div class="summary-row"><strong>Telegram</strong><span class="summary-value">${stateCopy}</span></div>`
   ];
 
   if (username) {
-    parts.push(
-      `<p class="small-copy"><a class="link" href="https://t.me/${username}" target="_blank" rel="noreferrer">Open the official bot</a>, send it a message, then paste your chat ID into Settings.</p>`
+    pieces.push(
+      `<p class="small-copy"><a class="link" href="https://t.me/${username}" target="_blank" rel="noreferrer">Open your Security Knight bot</a>, send it a message, then paste the chat ID above.</p>`
     );
   } else {
-    parts.push(
-      `<p class="small-copy">Ask the operator for the Security Knight bot username, then message the bot and paste your chat ID into Settings.</p>`
+    pieces.push(
+      `<p class="small-copy">Ask the operator for the official bot username, then message it and paste your chat ID above.</p>`
     );
   }
 
-  elements.telegramPanel.innerHTML = parts.join("");
+  elements.telegramPanel.innerHTML = pieces.join("");
 }
 
 function renderServers(overview) {
@@ -297,11 +341,21 @@ function renderServers(overview) {
   for (const server of overview.servers) {
     const row = document.createElement("tr");
     row.innerHTML = `
-      <td>${server.name}</td>
+      <td>
+        <div class="server-name-cell">
+          <strong>${server.name}</strong>
+          <span class="small-copy">${server.enabled ? "Provisioned and ready" : "Disabled"}</span>
+        </div>
+      </td>
       <td><span class="status-pill ${server.status}">${titleCase(server.status)}</span></td>
       <td>${titleCase(server.plan)}</td>
       <td>${formatTime(server.lastSeenAt)}</td>
-      <td><code>${server.apiKey}</code></td>
+      <td><code class="install-key">${server.apiKey}</code></td>
+      <td>
+        <button class="btn btn-danger btn-small" type="button" data-delete-server="${server.id}">
+          Delete
+        </button>
+      </td>
     `;
     elements.serversBody.append(row);
   }
@@ -311,7 +365,7 @@ function renderEvents(overview) {
   elements.eventsFeed.innerHTML = "";
 
   if (!overview.events.length) {
-    elements.eventsFeed.innerHTML = '<div class="event-card">No incidents yet for this account.</div>';
+    elements.eventsFeed.innerHTML = '<div class="event-card">No incidents yet for this workspace.</div>';
     return;
   }
 
@@ -319,12 +373,17 @@ function renderEvents(overview) {
     const card = document.createElement("article");
     card.className = "event-card";
     card.innerHTML = `
-      <p class="event-title">${event.clientName} · ${titleCase(event.source)}</p>
-      <p class="small-copy">${formatTime(event.matchedAt)}${event.ip ? ` · ${event.ip}` : ""}</p>
+      <div class="event-head">
+        <div>
+          <p class="event-title">${event.clientName} · ${titleCase(event.source)}</p>
+          <p class="small-copy">${formatTime(event.matchedAt)}${event.ip ? ` · ${event.ip}` : ""}</p>
+        </div>
+        <span class="event-severity ${severityClass(event.metadata?.severity || "info")}">${titleCase(event.metadata?.severity || "info")}</span>
+      </div>
       <p>${event.story}</p>
       <div class="tag-row">
         <span class="tag">${titleCase(event.metadata?.eventCategory || event.source)}</span>
-        <span class="tag">${titleCase(event.metadata?.severity || "info")}</span>
+        <span class="tag">${titleCase(event.metadata?.plan || overview.account.plan)}</span>
       </div>
     `;
     elements.eventsFeed.append(card);
@@ -334,9 +393,15 @@ function renderEvents(overview) {
 function renderProtectionFeed(overview) {
   elements.protectionFeed.innerHTML = "";
 
+  if (!overview.account.features.localProtection) {
+    elements.protectionFeed.innerHTML =
+      '<div class="feed-item">Protection feed is locked on Squire. Upgrade to Knight or Guardian to receive blocking intelligence.</div>';
+    return;
+  }
+
   if (!overview.protectionFeed.length) {
     elements.protectionFeed.innerHTML =
-      '<div class="feed-item">No protection entries yet. Once your agents report threats, this feed will populate automatically.</div>';
+      '<div class="feed-item">No protection entries yet. Once your servers report threats, this feed will populate automatically.</div>';
     return;
   }
 
@@ -345,10 +410,53 @@ function renderProtectionFeed(overview) {
     item.className = `feed-item ${entry.scope || "account"}`;
     item.innerHTML = `
       <strong>${entry.ip}</strong>
-      <p class="small-copy">${titleCase(entry.scope || "account")} shield · ${entry.distinctClientCount} client hits · ${entry.occurrenceCount} occurrences</p>
+      <p class="small-copy">${titleCase(entry.scope || "account")} feed · ${entry.distinctClientCount} client hits · ${entry.occurrenceCount} occurrences</p>
       <p>${entry.lastReason || "Threat entry"}</p>
     `;
     elements.protectionFeed.append(item);
+  }
+}
+
+function renderThreatTheater(events) {
+  elements.theaterArcs.innerHTML = "";
+  elements.theaterPips.innerHTML = "";
+
+  const recent = events.slice(0, 12);
+
+  if (!recent.length) {
+    return;
+  }
+
+  for (const [index, event] of recent.entries()) {
+    const key = `${event.ip || event.clientName}-${event.source}-${event.matchedAt}`;
+    const hash = hashString(key);
+    const sector = THEATER_SECTORS[hash % THEATER_SECTORS.length];
+    const sourceX = sector.x + (hashUnit(hash, 4) - 0.5) * sector.spreadX;
+    const sourceY = sector.y + (hashUnit(hash, 11) - 0.5) * sector.spreadY;
+    const targetX = THEATER_CORE.x + (hashUnit(hash, 18) - 0.5) * 50;
+    const targetY = THEATER_CORE.y + (hashUnit(hash, 24) - 0.5) * 32;
+    const controlX = (sourceX + targetX) / 2 + sector.controlX + (hashUnit(hash, 8) - 0.5) * 24;
+    const controlY = (sourceY + targetY) / 2 + sector.controlY + (hashUnit(hash, 14) - 0.5) * 20;
+    const path = document.createElementNS(SVG_NS, "path");
+    const severity = severityClass(event.metadata?.severity || "info");
+    const pathData = `M ${sourceX.toFixed(1)} ${sourceY.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)} ${targetX.toFixed(1)} ${targetY.toFixed(1)}`;
+
+    path.setAttribute("d", pathData);
+    path.setAttribute("class", `vector-path ${severity}`);
+    path.style.animationDelay = `${(index % 6) * 0.22}s`;
+    elements.theaterArcs.append(path);
+
+    const pip = document.createElement("div");
+    pip.className = `pip ${severity}`;
+    pip.style.left = `${(sourceX / THEATER_VIEWBOX.width) * 100}%`;
+    pip.style.top = `${(sourceY / THEATER_VIEWBOX.height) * 100}%`;
+    pip.title = `${event.clientName} · ${event.ip || titleCase(event.metadata?.eventCategory || event.source)}`;
+
+    const label = document.createElement("span");
+    label.className = "pip-label";
+    label.textContent = event.ip || titleCase(event.metadata?.eventCategory || event.source);
+    pip.append(label);
+    elements.theaterPips.append(pip);
   }
 }
 
@@ -361,11 +469,11 @@ function setSignedInState(signedIn) {
 async function loadOverview() {
   if (!state.accessToken) {
     setSignedInState(false);
-    setStatus("Create an account or paste your portal access token.", "success");
+    setStatus("Create a workspace or open an existing one with email and access key.", "success");
     return;
   }
 
-  setStatus("Loading your customer portal...");
+  setStatus("Loading your workspace...");
 
   try {
     const overview = await fetchJson("/api/v1/customer/overview?windowHours=72", {
@@ -373,14 +481,19 @@ async function loadOverview() {
     });
 
     state.overview = overview;
+    state.links = {
+      ...state.links,
+      ...(overview.onboarding || {})
+    };
     setSignedInState(true);
     renderMetricCards(overview);
     renderAccountSummary(overview);
     renderServers(overview);
     renderEvents(overview);
     renderProtectionFeed(overview);
+    renderThreatTheater(overview.events);
     renderTelegramPanel(overview);
-    setStatus("Portal synced.", "success");
+    setStatus("Workspace synced.", "success");
   } catch (error) {
     state.overview = null;
     setSignedInState(false);
@@ -392,16 +505,12 @@ async function loadPlans() {
   const payload = await fetchJson("/api/v1/plans");
   state.billing = payload.billing || state.billing;
   state.plans = payload.plans || [];
+  state.links = {
+    ...state.links,
+    ...(payload.links || {})
+  };
   renderPlans(state.plans);
   updateSignupMode();
-}
-
-function persistAccessToken() {
-  if (state.accessToken) {
-    localStorage.setItem(ACCESS_TOKEN_KEY, state.accessToken);
-  } else {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-  }
 }
 
 async function syncBillingSession(sessionToken, { silent = false } = {}) {
@@ -416,21 +525,27 @@ async function syncBillingSession(sessionToken, { silent = false } = {}) {
   const payload = await fetchJson(`/api/v1/billing/session?token=${encodeURIComponent(sessionToken)}`);
   const session = payload.session;
 
+  state.links = {
+    ...state.links,
+    ...(payload.links || {})
+  };
   state.pendingBillingSessionToken = session.sessionToken;
   persistPendingBillingSession();
 
   if (session.status === "activated" && session.portalAccessToken) {
     state.accessToken = session.portalAccessToken;
-    persistAccessToken();
+    state.accessEmail = session.contactEmail || state.accessEmail;
+    persistAccessState();
     state.pendingBillingSessionToken = "";
     persistPendingBillingSession();
     elements.accessToken.value = state.accessToken;
-    window.history.replaceState({}, "", "/portal/");
+    elements.accessEmail.value = state.accessEmail;
+    window.history.replaceState({}, "", "/app/");
     await loadOverview();
-    setStatus("Payment confirmed. Your portal is ready.", "success");
+    setStatus("Payment confirmed. Your workspace is ready.", "success");
   } else if (!silent) {
     setStatus(
-      "Checkout is open or payment is still processing. Finish payment in Lemon Squeezy, then return here.",
+      "Checkout is open or payment is still processing. Finish payment and then return here.",
       "success"
     );
   }
@@ -466,7 +581,7 @@ async function handleSignup(event) {
 
   try {
     if (plan.priceUsdMonthly === 0) {
-      setStatus("Creating your free customer account...");
+      setStatus("Creating your free workspace...");
 
       const payload = await fetchJson("/api/v1/customer/signup", {
         method: "POST",
@@ -480,10 +595,16 @@ async function handleSignup(event) {
       });
 
       state.accessToken = payload.account.portalAccessToken;
+      state.accessEmail = payload.account.contactEmail;
+      state.links = {
+        ...state.links,
+        ...(payload.onboarding || {})
+      };
+      elements.accessEmail.value = state.accessEmail;
       elements.accessToken.value = state.accessToken;
-      persistAccessToken();
+      persistAccessState();
       await loadOverview();
-      setStatus("Account created. Save your portal token and finish your settings below.", "success");
+      setStatus("Workspace created. Save your access key and finish linking destinations below.", "success");
       return;
     }
 
@@ -500,14 +621,34 @@ async function handleSignup(event) {
 
 async function handleAccess(event) {
   event.preventDefault();
-  state.accessToken = elements.accessToken.value.trim();
-  persistAccessToken();
-  await loadOverview();
+
+  try {
+    setStatus("Opening your workspace...");
+    const payload = await fetchJson("/api/v1/customer/access", {
+      method: "POST",
+      headers: withHeaders(),
+      body: JSON.stringify({
+        contactEmail: elements.accessEmail.value.trim(),
+        accessToken: elements.accessToken.value.trim()
+      })
+    });
+
+    state.accessToken = payload.account.portalAccessToken;
+    state.accessEmail = payload.account.contactEmail;
+    state.links = {
+      ...state.links,
+      ...(payload.onboarding || {})
+    };
+    persistAccessState();
+    await loadOverview();
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
 }
 
 async function handleSettingsSave(event) {
   event.preventDefault();
-  setStatus("Saving account settings...");
+  setStatus("Saving workspace settings...");
 
   try {
     await fetchJson("/api/v1/customer/settings", {
@@ -521,8 +662,10 @@ async function handleSettingsSave(event) {
       })
     });
 
+    state.accessEmail = elements.settingsEmail.value.trim();
+    persistAccessState();
     await loadOverview();
-    setStatus("Settings updated.", "success");
+    setStatus("Workspace settings updated.", "success");
   } catch (error) {
     setStatus(error.message, "error");
   }
@@ -549,12 +692,74 @@ async function handleServerCreate(event) {
   }
 }
 
+async function handleServerDelete(event) {
+  const button = event.target.closest("[data-delete-server]");
+
+  if (!button) {
+    return;
+  }
+
+  const serverId = button.dataset.deleteServer;
+
+  if (!serverId) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Delete this server from the workspace? Its key will stop being valid and its agent will no longer belong to this account."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  setStatus("Deleting server...");
+
+  try {
+    await fetchJson(`/api/v1/customer/servers/${encodeURIComponent(serverId)}`, {
+      method: "DELETE",
+      headers: withHeaders()
+    });
+
+    await loadOverview();
+    setStatus("Server removed from the workspace.", "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
+
+async function handleDeleteAccount() {
+  const confirmed = window.confirm(
+    "Delete this workspace permanently? This removes the account, its provisioned servers, and the current workspace access."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  setStatus("Deleting workspace...");
+
+  try {
+    await fetchJson("/api/v1/customer/account", {
+      method: "DELETE",
+      headers: withHeaders()
+    });
+
+    handleSignOut();
+    setStatus("Workspace deleted.", "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
+
 function handleSignOut() {
   state.accessToken = "";
+  state.accessEmail = "";
   state.overview = null;
   state.pendingBillingSessionToken = "";
   elements.accessToken.value = "";
-  persistAccessToken();
+  elements.accessEmail.value = "";
+  persistAccessState();
   persistPendingBillingSession();
   setSignedInState(false);
   setStatus("Signed out.");
@@ -566,7 +771,9 @@ function bindEvents() {
   elements.accessForm.addEventListener("submit", handleAccess);
   elements.settingsForm.addEventListener("submit", handleSettingsSave);
   elements.serverForm.addEventListener("submit", handleServerCreate);
+  elements.serversBody.addEventListener("click", handleServerDelete);
   elements.signOut.addEventListener("click", handleSignOut);
+  elements.deleteAccount.addEventListener("click", handleDeleteAccount);
 
   for (const button of elements.themeButtons) {
     button.addEventListener("click", () => {
@@ -583,7 +790,19 @@ function bindEvents() {
   });
 }
 
+function applyPlanQueryPrefill() {
+  const selectedPlan = new URLSearchParams(window.location.search).get("plan");
+
+  if (!selectedPlan || !getPlanById(selectedPlan)) {
+    return;
+  }
+
+  elements.signupPlan.value = selectedPlan;
+  updateSignupMode();
+}
+
 async function init() {
+  elements.accessEmail.value = state.accessEmail;
   elements.accessToken.value = state.accessToken;
   applyTheme();
   bindEvents();
@@ -591,10 +810,13 @@ async function init() {
 
   try {
     await loadPlans();
-    if (state.plans.length) {
+
+    if (state.plans.length && !elements.signupPlan.value) {
       elements.signupPlan.value = state.plans[0].id;
-      updateSignupMode();
     }
+
+    applyPlanQueryPrefill();
+    updateSignupMode();
 
     const search = new URLSearchParams(window.location.search);
     const querySessionToken = search.get("billing_session");
@@ -610,10 +832,6 @@ async function init() {
       });
 
       if (session?.status === "activated") {
-        return;
-      }
-
-      if (!state.accessToken) {
         return;
       }
     }

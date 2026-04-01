@@ -5,8 +5,8 @@ This file is the sale package draft for listing Security Knight as a pre-revenue
 It is written for the product in its current state:
 
 - functional multi-tenant SaaS + agent architecture
-- customer portal at `/portal/`
-- operator dashboard at `/dashboard/`
+- customer app at `/app/`
+- operator dashboard at `/ops/`
 - agent-based log monitoring on customer VPS machines
 - Discord and Telegram delivery
 - Supabase-backed threat history and blacklist data
@@ -57,7 +57,7 @@ The product has two layers:
 The current product includes:
 
 - Node.js / Express manager
-- customer portal
+- customer app
 - operator dashboard
 - Discord bot integration
 - Telegram bot integration
@@ -95,7 +95,7 @@ Customers get:
 
 ## 6. Product and Technical Highlights
 
-- Multi-tenant manager and customer portal
+- Multi-tenant manager and customer app
 - Plan-aware entitlement logic: `Squire`, `Knight`, `Guardian`
 - Agent sensors for:
   - `nginx`
@@ -207,7 +207,7 @@ I built Security Knight to validate the idea of combining server-log monitoring,
 - source code repository
 - brand name `Security Knight`
 - design assets and icon
-- customer portal
+- customer app
 - operator dashboard
 - manager backend
 - agent code and installer scripts
@@ -260,11 +260,11 @@ Recommended transition terms:
 
 ### Headline
 
-AI-powered server security SaaS with customer portal, Discord/Telegram alerts, and shared blacklist engine
+AI-powered server security SaaS with customer app, Discord/Telegram alerts, and shared blacklist engine
 
 ### Subtitle
 
-Functional pre-revenue cybersecurity SaaS for VPS operators with multi-tenant manager, Linux agent, customer portal, and DaaS-style threat intelligence layer
+Functional pre-revenue cybersecurity SaaS for VPS operators with multi-tenant manager, Linux agent, customer app, and DaaS-style threat intelligence layer
 
 ### Business Summary
 
@@ -294,7 +294,7 @@ Security Knight is a working B2B SaaS that monitors customer server logs through
 Record a short 3-5 minute walkthrough:
 
 1. landing page and plan section
-2. customer portal signup
+2. customer app signup
 3. settings for Discord and Telegram
 4. server provisioning and generated install key
 5. dashboard / operator view
@@ -308,8 +308,8 @@ This materially improves buyer confidence.
 Before listing:
 
 - deploy manager publicly
-- confirm `/portal/` works on a live domain
-- confirm `/dashboard/` works on a live domain
+- confirm `/app/` works on a live domain
+- confirm `/ops/` works on a live domain
 - confirm Lemon Squeezy checkout works
 - confirm at least one Discord alert works
 - confirm at least one Telegram alert works

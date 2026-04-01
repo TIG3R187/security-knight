@@ -183,6 +183,29 @@ export class SecurityService {
     return account;
   }
 
+  async openCustomerAccess({ contactEmail, accessToken }) {
+    const normalizedEmail = normalizeEmail(contactEmail);
+    const providedAccessToken = String(accessToken || "").trim();
+
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+      throw httpError(400, "A valid contactEmail is required");
+    }
+
+    if (!providedAccessToken) {
+      throw httpError(400, "An account access key is required");
+    }
+
+    const account = await this.storage.getCustomerAccountByContactEmail(normalizedEmail);
+
+    if (!account || account.portalAccessToken !== providedAccessToken) {
+      throw httpError(401, "Invalid email or account access key");
+    }
+
+    return {
+      account
+    };
+  }
+
   async createCustomerSignup({ companyName, contactEmail, plan, firstServerName }) {
     const validated = this.validateCustomerSignupInput({
       companyName,
@@ -360,6 +383,39 @@ export class SecurityService {
     }
 
     return server;
+  }
+
+  async deleteCustomerServer({ accessToken, serverId }) {
+    const account = await this.authenticateCustomerPortal(accessToken);
+    const normalizedServerId = String(serverId || "").trim();
+
+    if (!normalizedServerId) {
+      throw httpError(400, "serverId is required");
+    }
+
+    const deleted = await this.storage.deleteClientForAccount({
+      accountCode: account.accountCode,
+      clientId: normalizedServerId
+    });
+
+    if (!deleted) {
+      throw httpError(404, "Server not found");
+    }
+
+    return deleted;
+  }
+
+  async deleteCustomerAccount({ accessToken }) {
+    const account = await this.authenticateCustomerPortal(accessToken);
+    const deleted = await this.storage.deleteCustomerAccount({
+      accountCode: account.accountCode
+    });
+
+    if (!deleted) {
+      throw httpError(404, "Customer account not found");
+    }
+
+    return deleted;
   }
 
   buildPortalClientRecord(account) {

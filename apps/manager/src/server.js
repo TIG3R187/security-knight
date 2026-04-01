@@ -22,7 +22,8 @@ const config = {
   port: Number.parseInt(process.env.PORT || "4000", 10),
   managerAdminKey: process.env.MANAGER_ADMIN_KEY || "change-me",
   partnerApiKeys: parseCsv(process.env.PARTNER_API_KEYS || ""),
-  publicManagerUrl: process.env.PUBLIC_MANAGER_URL || "",
+  managerBaseUrl: process.env.MANAGER_BASE_URL || process.env.PUBLIC_MANAGER_URL || "",
+  publicSiteUrl: process.env.PUBLIC_SITE_URL || "",
   railwayPublicDomain: process.env.RAILWAY_PUBLIC_DOMAIN || "",
   lemonApiKey: process.env.LEMON_SQUEEZY_API_KEY || "",
   lemonStoreId: process.env.LEMON_SQUEEZY_STORE_ID || "",
@@ -45,7 +46,9 @@ const config = {
 };
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const dashboardDir = path.resolve(currentDir, "../../dashboard");
-const portalDir = path.resolve(currentDir, "../../portal");
+const customerAppDir = path.resolve(currentDir, "../../portal");
+const siteDir = path.resolve(currentDir, "../../site");
+const docsAppDir = path.resolve(currentDir, "../../docs");
 const docsDir = path.resolve(currentDir, "../../../docs");
 const dashboardLogoPath = path.resolve(currentDir, "../../../security knight icon.png");
 const installScriptPath = path.resolve(currentDir, "../../../scripts/linux/install-agent.sh");
@@ -78,7 +81,7 @@ const lemonSqueezyProvider = {
       throw new Error(`No Lemon Squeezy variant configured for ${plan}`);
     }
 
-    const redirectUrl = `${managerUrl}/portal/?billing_session=${encodeURIComponent(session.sessionToken)}`;
+    const redirectUrl = `${managerUrl}/app/?billing_session=${encodeURIComponent(session.sessionToken)}`;
     const response = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {
       method: "POST",
       headers: {
@@ -179,13 +182,21 @@ app.use(
     }
   })
 );
-app.use("/dashboard", express.static(dashboardDir));
-app.use("/portal", express.static(portalDir));
+app.use("/ops", express.static(dashboardDir));
+app.use("/app", express.static(customerAppDir));
+app.use("/site", express.static(siteDir));
+app.use("/docs", express.static(docsAppDir));
 app.use("/docs-static", express.static(docsDir));
-app.get("/dashboard/security-knight-icon.png", (_req, res) => {
+app.get("/ops/security-knight-icon.png", (_req, res) => {
   res.sendFile(dashboardLogoPath);
 });
-app.get("/portal/security-knight-icon.png", (_req, res) => {
+app.get("/app/security-knight-icon.png", (_req, res) => {
+  res.sendFile(dashboardLogoPath);
+});
+app.get("/site/security-knight-icon.png", (_req, res) => {
+  res.sendFile(dashboardLogoPath);
+});
+app.get("/docs/security-knight-icon.png", (_req, res) => {
   res.sendFile(dashboardLogoPath);
 });
 app.get("/install-agent.sh", (_req, res) => {
@@ -258,16 +269,42 @@ function parseBlacklistQuery(req) {
   };
 }
 
-function getPublicManagerUrl(req) {
-  if (config.publicManagerUrl) {
-    return config.publicManagerUrl.replace(/\/+$/, "");
-  }
-
+function resolveRequestBaseUrl(req) {
   if (config.railwayPublicDomain) {
     return `https://${config.railwayPublicDomain}`.replace(/\/+$/, "");
   }
 
-  return `${req.protocol}://${req.get("host")}`;
+  return `${req.protocol}://${req.get("host")}`.replace(/\/+$/, "");
+}
+
+function getManagerBaseUrl(req) {
+  if (config.managerBaseUrl) {
+    return config.managerBaseUrl.replace(/\/+$/, "");
+  }
+
+  return resolveRequestBaseUrl(req);
+}
+
+function getPublicSiteUrl(req) {
+  if (config.publicSiteUrl) {
+    return config.publicSiteUrl.replace(/\/+$/, "");
+  }
+
+  return getManagerBaseUrl(req);
+}
+
+function buildPublicLinks(req) {
+  const managerBaseUrl = getManagerBaseUrl(req);
+  const publicSiteUrl = getPublicSiteUrl(req);
+
+  return {
+    publicSiteUrl,
+    managerBaseUrl,
+    customerAppUrl: `${managerBaseUrl}/app/`,
+    operatorDashboardUrl: `${managerBaseUrl}/ops/`,
+    installScriptUrl: `${managerBaseUrl}/install-agent.sh`,
+    docsBaseUrl: `${managerBaseUrl}/docs/`
+  };
 }
 
 function verifyLemonSignature(req) {
@@ -310,7 +347,7 @@ function extractLemonBillingIds(payload) {
 app.get("/healthz", (_req, res) => {
   res.json({
     ok: true,
-    storage: config.supabaseUrl ? "supabase" : "memory",
+    storage: config.supabaseUrl && config.supabaseServiceRoleKey ? "supabase" : "memory",
     discord: Boolean(config.discordBotToken),
     telegram: Boolean(config.telegramBotToken),
     gemini: Boolean(config.geminiApiKey),
@@ -322,10 +359,33 @@ app.get("/healthz", (_req, res) => {
 });
 
 app.get("/", (_req, res) => {
-  res.redirect("/portal/");
+  res.sendFile(path.join(siteDir, "index.html"));
+});
+
+app.get("/app", (_req, res) => {
+  res.redirect("/app/");
+});
+
+app.get("/ops", (_req, res) => {
+  res.redirect("/ops/");
+});
+
+app.get("/docs", (_req, res) => {
+  res.redirect("/docs/");
+});
+
+app.use("/dashboard", (req, res) => {
+  const suffix = req.originalUrl.slice("/dashboard".length) || "/";
+  res.redirect(301, `/ops${suffix}`);
+});
+
+app.use("/portal", (req, res) => {
+  const suffix = req.originalUrl.slice("/portal".length) || "/";
+  res.redirect(301, `/app${suffix}`);
 });
 
 app.get("/api/v1/plans", (_req, res) => {
+  const links = buildPublicLinks(_req);
   res.json({
     ok: true,
     billing: {
@@ -333,6 +393,7 @@ app.get("/api/v1/plans", (_req, res) => {
       checkoutEnabled: securityService.isBillingReady(),
       partnerApiOptional: true
     },
+    links,
     plans: listPlans().map((plan) => ({
       ...plan,
       signupFlow: plan.priceUsdMonthly === 0 ? "instant" : "checkout",
@@ -357,13 +418,14 @@ app.post("/api/v1/billing/checkout", async (req, res) => {
       contactEmail: req.body?.contactEmail,
       plan,
       firstServerName: req.body?.firstServerName,
-      managerUrl: getPublicManagerUrl(req)
+      managerUrl: getManagerBaseUrl(req)
     });
 
     res.status(201).json({
       ok: true,
       session: result.session,
-      checkoutUrl: result.checkoutUrl
+      checkoutUrl: result.checkoutUrl,
+      links: buildPublicLinks(req)
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({
@@ -380,7 +442,8 @@ app.get("/api/v1/billing/session", async (req, res) => {
 
     res.json({
       ok: true,
-      session
+      session,
+      links: buildPublicLinks(req)
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({
@@ -426,7 +489,8 @@ app.post("/api/v1/webhooks/lemonsqueezy", async (req, res) => {
     res.json({
       ok: true,
       session: result.session,
-      account: result.account
+      account: result.account,
+      links: buildPublicLinks(req)
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({
@@ -456,8 +520,29 @@ app.post("/api/v1/customer/signup", async (req, res) => {
       account: result.account,
       server: result.server,
       onboarding: {
-        managerUrl: getPublicManagerUrl(req),
-        installScriptUrl: `${getPublicManagerUrl(req)}/install-agent.sh`,
+        ...buildPublicLinks(req),
+        telegramBotUsername: config.telegramBotUsername || null
+      }
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
+app.post("/api/v1/customer/access", async (req, res) => {
+  try {
+    const result = await securityService.openCustomerAccess({
+      contactEmail: req.body?.contactEmail,
+      accessToken: req.body?.accessToken
+    });
+
+    res.json({
+      ok: true,
+      account: result.account,
+      onboarding: {
+        ...buildPublicLinks(req),
         telegramBotUsername: config.telegramBotUsername || null
       }
     });
@@ -481,8 +566,7 @@ app.get("/api/v1/customer/overview", requireCustomerAccessToken, async (req, res
       ok: true,
       ...result,
       onboarding: {
-        managerUrl: getPublicManagerUrl(req),
-        installScriptUrl: `${getPublicManagerUrl(req)}/install-agent.sh`,
+        ...buildPublicLinks(req),
         telegramBotUsername: config.telegramBotUsername || null
       }
     });
@@ -524,6 +608,41 @@ app.post("/api/v1/customer/servers", requireCustomerAccessToken, async (req, res
     res.status(201).json({
       ok: true,
       server
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
+app.delete("/api/v1/customer/servers/:serverId", requireCustomerAccessToken, async (req, res) => {
+  try {
+    const server = await securityService.deleteCustomerServer({
+      accessToken: req.customerAccessToken,
+      serverId: req.params.serverId
+    });
+
+    res.json({
+      ok: true,
+      server
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
+app.delete("/api/v1/customer/account", requireCustomerAccessToken, async (req, res) => {
+  try {
+    const account = await securityService.deleteCustomerAccount({
+      accessToken: req.customerAccessToken
+    });
+
+    res.json({
+      ok: true,
+      account
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security Knight Docs</title>
+    <link rel="icon" type="image/png" href="/docs/security-knight-icon.png" />
+    <link rel="stylesheet" href="/docs/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand-lockup" href="/">
+          <img src="/docs/security-knight-icon.png" alt="Security Knight logo" class="brand-logo" />
+          <div>
+            <p class="brand-overline">Customer Docs</p>
+            <p class="brand-title">Security Knight</p>
+          </div>
+        </a>
+
+        <nav class="topbar-actions" aria-label="Docs actions">
+          <a class="btn btn-muted" href="/">Back To Site</a>
+          <a class="btn btn-primary" href="/app/">Open Customer App</a>
+        </nav>
+      </header>
+
+      <section class="docs-hero">
+        <div class="docs-copy">
+          <p class="eyebrow">Docs</p>
+          <h1>Everything your customer needs to get Security Knight live safely.</h1>
+          <p class="hero-text">
+            Use these guides to choose the right plan, connect Discord or Telegram, install the
+            agent on a Linux server, and understand what appears in the customer app.
+          </p>
+        </div>
+
+        <div class="docs-summary" id="docs-summary"></div>
+      </section>
+
+      <section class="docs-layout">
+        <aside class="docs-sidebar">
+          <p class="sidebar-kicker">Guides</p>
+          <nav id="docs-nav" class="docs-nav" aria-label="Documentation navigation"></nav>
+        </aside>
+
+        <main class="docs-main">
+          <div class="docs-meta">
+            <p class="kicker" id="doc-kicker">Guide</p>
+            <h2 id="doc-title">Loading guide...</h2>
+            <p id="doc-description" class="doc-description"></p>
+          </div>
+
+          <article id="doc-content" class="doc-content"></article>
+        </main>
+      </section>
+    </div>
+
+    <script type="module" src="/docs/app.js"></script>
+  </body>
+</html>

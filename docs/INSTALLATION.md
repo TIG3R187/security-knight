@@ -1,194 +1,135 @@
-# Installation Guide
+# Install Security Knight On Your Server
 
-## 1. Apply The Schema
+This guide is for customers who want to connect a Linux server to their Security Knight workspace safely.
 
-Run [schema.sql](c:/Users/USER/Documents/security knight/supabase/schema.sql) in Supabase.
+## Before you start
 
-This adds:
+Make sure you already have:
 
-- `customer_accounts`
-- `clients`
-- `global_blacklist`
-- `threat_events`
-- tier and activity columns: `plan`, `account_code`, `enabled`, `last_seen_at`
+- a Security Knight workspace
+- your account access key
+- at least one provisioned server key in the customer app
+- a Linux server where you can read the relevant log files
 
-## 2. Understand The Two Product Surfaces
+## What the agent needs
 
-- `/portal/`: customer-facing signup and account portal
-- `/dashboard/`: operator/admin overview
+The agent is a local log reader plus an outbound reporting service.
 
-Customers belong in `customer_accounts`.
-Servers/agents belong in `clients`.
+It needs:
 
-Each customer can have multiple servers under one `account_code`.
+- read access to the log files you enable
+- outbound network access to your Security Knight manager URL
+- a valid server key created inside your workspace
 
-## 3. Customer Provisioning Model
+It does **not** need:
 
-The best flow is:
+- inbound access from the internet
+- access to your database credentials
+- permission to log in to other machines
 
-1. Create the customer account
-2. Assign the plan
-3. Create one `clients` row per monitored server
-4. Reuse the same `account_code` for every server owned by that customer
-5. Save the customer's own Discord and/or Telegram destination
+## Supported sensors
 
-Example for a `guardian` customer with two servers:
+- `nginx`
+- `fail2ban`
+- `authlog`
+- `syslog`
 
-```sql
-insert into public.customer_accounts (
-  account_code,
-  company_name,
-  contact_email,
-  plan,
-  discord_channel_id,
-  telegram_chat_id,
-  portal_access_token,
-  billing_status
-)
-values (
-  'acct_acme',
-  'Acme Hosting',
-  'ops@acme.com',
-  'guardian',
-  'DISCORD_CHANNEL_ID',
-  'TELEGRAM_CHAT_ID',
-  'sk_portal_acme_example',
-  'manual_active'
-);
-
-insert into public.clients (
-  name,
-  api_key,
-  discord_channel_id,
-  telegram_chat_id,
-  plan,
-  account_code,
-  enabled
-)
-values
-  ('Acme Edge 1', 'sk-acme-edge-1', 'DISCORD_CHANNEL_ID', 'TELEGRAM_CHAT_ID', 'guardian', 'acct_acme', true),
-  ('Acme Edge 2', 'sk-acme-edge-2', 'DISCORD_CHANNEL_ID', 'TELEGRAM_CHAT_ID', 'guardian', 'acct_acme', true);
-```
-
-## 4. Configure And Start The Manager
-
-Required manager env:
+Default sensors:
 
 ```env
-PORT=4000
-PUBLIC_MANAGER_URL=https://manager.example.com
-MANAGER_ADMIN_KEY=change-me
-SUPABASE_URL=...
-SUPABASE_SERVICE_ROLE_KEY=...
-GEMINI_API_KEY=...
-DISCORD_BOT_TOKEN=...
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_BOT_USERNAME=...
-PARTNER_API_KEYS=
-GLOBAL_THREAT_MIN_DISTINCT_CLIENTS=5
-GLOBAL_THREAT_WINDOW_HOURS=24
+ENABLED_SENSORS=nginx,fail2ban
 ```
 
-Start it:
+Full sensor set:
+
+```env
+ENABLED_SENSORS=nginx,fail2ban,authlog,syslog
+```
+
+## Step 1: Link your destinations first
+
+Before installing the agent, open the customer app and save:
+
+- your Discord channel ID
+- your Telegram chat ID if your plan includes Telegram
+
+That way your first alert already knows where to go.
+
+## Step 2: Provision a server key
+
+Inside the customer app:
+
+1. Open the `Servers` section.
+2. Add your server name.
+3. Copy the new install key shown for that server.
+
+Every server should use its own key.
+
+## Step 3: Place the Security Knight repo on the server
+
+The current installer expects the Security Knight repo to already exist on the Linux machine.
+
+That means your current install flow is:
+
+1. place or clone the repo on the server
+2. run the generated install command from inside that repo
+
+## Step 4: Run the installer
+
+Example:
 
 ```bash
-npm install
-npm run dev:manager
+sudo bash scripts/linux/install-agent.sh \
+  --manager-url https://your-manager-domain.example \
+  --api-key sk_live_your_server_key \
+  --sensors nginx,fail2ban,authlog,syslog
 ```
 
-## 5. Install The Agent Safely On The Customer Server
+The installer creates a dedicated `security-knight` service user, applies basic service hardening, and starts the agent as a systemd service.
 
-Security Knight should be treated as a log reader plus outbound reporting agent.
+## Step 5: Confirm your log paths
 
-Safe deployment rules:
-
-1. Install it on the server you want to monitor
-2. Give it read access to logs, not shell access to other systems
-3. Run it as a dedicated service user
-4. Let it make outbound HTTPS calls to the manager only
-5. Use the local block script only if you intentionally want automated firewall changes
-
-The installer now creates a dedicated `security-knight` service user, adds it to common log-reading groups like `adm` when available, and runs the systemd service with basic hardening flags.
-
-Manual env:
+If your server uses the default paths, these are the common values:
 
 ```env
-MANAGER_URL=https://manager.example.com
-AGENT_API_KEY=sk-acme-edge-1
-ENABLED_SENSORS=nginx,fail2ban,authlog,syslog
 NGINX_LOG_PATH=/var/log/nginx/access.log
 FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
 AUTH_LOG_PATH=/var/log/auth.log
 SYSLOG_PATH=/var/log/syslog
-GLOBAL_BLACKLIST_POLL_INTERVAL_MS=60000
-GLOBAL_BLACKLIST_SYNC_LIMIT=100
-AGENT_USER_AGENT=SecurityKnightAgent/0.1
-LOCAL_BLOCK_SCRIPT=/opt/security-knight/scripts/linux/block-ip-ufw.sh
 ```
 
-Or use the helper installer on Linux:
+If your distro or stack uses different paths, update them before starting the service.
 
-```bash
-sudo bash scripts/linux/install-agent.sh \
-  --manager-url https://manager.example.com \
-  --api-key sk-acme-edge-1 \
-  --sensors nginx,fail2ban,authlog,syslog
-```
+## Step 6: Verify the first alert
 
-Important:
+After install:
 
-- The current installer still expects the Security Knight repo to already exist on the VPS
-- The agent does not crawl the customer's website or hit local login forms
-- It tails existing log files and sends normalized events to the manager
+1. trigger a known bad request or failed login
+2. open the customer app
+3. confirm the event appears in the incident feed
+4. confirm the alert lands in your saved Discord or Telegram destination
 
-## 6. Why Fail2Ban Should Not Ban Security Knight
+## Safe deployment notes
 
-On the customer host, Security Knight is not an inbound attacker.
+- Run the agent only on servers you own or administer
+- Give it log access, not broad system privileges
+- Do not point multiple servers at the same server key
+- Only enable automatic local blocking if you intentionally want firewall changes
+
+## Why Fail2Ban should not ban Security Knight
+
+Security Knight does not attack your server.
 
 It does **not**:
 
 - brute-force SSH
-- crawl the local website
-- probe `/wp-login.php`
-- hit local Nginx routes to “test” the site
+- request your login pages
+- probe Nginx routes to test the site
 
 It only:
 
 - reads existing logs from disk
-- posts outbound events to your manager
-- polls the manager for protection updates
+- sends outbound reports to the manager
+- polls for protection updates
 
-That means local Fail2Ban should not treat the agent itself as a bot on the customer server.
-
-If you run Fail2Ban on the **manager** host too, exclude or safely handle the manager API paths used by agents:
-
-- `POST /api/v1/logs`
-- `GET /api/v1/global-blacklist/updates`
-
-## 7. Real-Time Update Behavior By Plan
-
-- `squire`
-  - raw alert delivery
-  - Discord only
-  - no protection feed
-
-- `knight`
-  - AI security stories
-  - Discord + Telegram
-  - account-local protection feed only
-  - agents receive IP updates seen within that customer's own account
-
-- `guardian`
-  - AI security stories
-  - Discord + Telegram
-  - account-local protection plus shared global blacklist
-  - agents receive shared fleet intelligence after the configured threshold is met
-
-## 8. Validate
-
-1. Trigger a known bad request or failed SSH login.
-2. Confirm the manager accepts the event.
-3. Confirm Discord and/or Telegram receives it based on the plan and the customer's own configured destination.
-4. Confirm `public.threat_events` has the event.
-5. Confirm `public.global_blacklist` updates for IP-based events.
-6. Confirm `/portal/` shows the customer's own servers and incidents.
+Because of that, your local Fail2Ban setup should not classify the agent as a malicious bot.
