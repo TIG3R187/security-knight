@@ -27,6 +27,15 @@ Inside the app you can save:
 - `Discord Channel ID`
 - `Telegram Chat ID`
 
+These are **workspace-level** destinations. Every server inside the same workspace uses the same saved destinations unless you change them.
+
+Use private, customer-owned destinations:
+
+- Discord: a private customer channel, ideally inside the customer's own server
+- Telegram: the customer's own private bot chat or team group
+
+Do not reuse one shared demo channel or Telegram group across multiple customers.
+
 Plan behavior:
 
 - `Squire`
@@ -94,6 +103,17 @@ If your plan includes Telegram:
 4. save your settings
 
 Once saved, Telegram alerts go to your own chat or group.
+
+## Discord setup
+
+For Discord:
+
+1. invite the Security Knight bot to your own Discord server, or create a locked channel for your team
+2. create a private alert channel
+3. copy that channel ID
+4. save it in the customer app
+
+Once saved, Discord alerts go only to that channel.
 
 ## Good first checklist
 

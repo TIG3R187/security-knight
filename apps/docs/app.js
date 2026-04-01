@@ -19,6 +19,20 @@ const DOCS = [
     description: "How to sign in, connect Discord or Telegram, provision servers, and use the workspace.",
     file: "CUSTOMER_PORTAL.md",
     chip: "Workspace"
+  },
+  {
+    id: "discord",
+    title: "Discord Setup",
+    description: "How to use one private customer-owned Discord channel for alerts in production.",
+    file: "DISCORD.md",
+    chip: "Discord"
+  },
+  {
+    id: "telegram",
+    title: "Telegram Setup",
+    description: "How to use one private Telegram chat or team group per workspace.",
+    file: "TELEGRAM.md",
+    chip: "Telegram"
   }
 ];
 

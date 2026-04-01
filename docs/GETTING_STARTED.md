@@ -47,6 +47,12 @@ Alerts go to the destination saved on **your account**.
 
 Security Knight sends the message, but the destination belongs to your team, not to the platform operator.
 
+For production:
+
+- use one private Discord channel per workspace
+- use one private Telegram chat or team group per workspace
+- never point two different customers at the same destination
+
 ## What you can see inside the customer app
 
 - plan and billing status

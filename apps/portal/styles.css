@@ -412,6 +412,36 @@ a {
   flex-direction: column;
 }
 
+.destination-note {
+  margin-bottom: 18px;
+  padding: 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(14, 123, 103, 0.18);
+  background:
+    linear-gradient(140deg, rgba(14, 123, 103, 0.08), transparent 48%),
+    var(--card-strong);
+}
+
+.destination-note-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.destination-note-copy {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.destination-note-list {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
 .danger-box {
   gap: 16px;
   margin-top: 20px;
@@ -546,6 +576,10 @@ html[data-theme="light"] .code-block {
 
 .doc-links {
   flex-wrap: wrap;
+}
+
+.integration-links {
+  margin-top: -2px;
 }
 
 .table-scroll {

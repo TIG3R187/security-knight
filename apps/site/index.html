@@ -35,16 +35,31 @@
 
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow">Clear Threat Signals For Real Operators</p>
-          <h1>Stop reading raw log spam. Start running a safer fleet.</h1>
+          <p class="eyebrow">Security Monitoring For Modern VPS Teams</p>
+          <h1>See attacks early. Understand them instantly. Protect every server from one workspace.</h1>
           <p class="hero-text">
-            Security Knight watches server logs, turns attacks into readable stories, and routes
-            alerts into the customer's own Discord or Telegram. Knight and Guardian customers also
-            get protection intelligence that grows as the network sees more threats.
+            Security Knight watches Nginx, Fail2Ban, SSH, and syslog, turns noisy threat events
+            into readable incident stories, and sends alerts to your own Discord or Telegram. Your
+            team gets one customer workspace for servers, incidents, delivery channels, and
+            protection status.
           </p>
+          <div class="hero-metrics">
+            <article class="hero-metric">
+              <strong>4 sources</strong>
+              <span>Nginx, Fail2Ban, SSH, and syslog</span>
+            </article>
+            <article class="hero-metric">
+              <strong>Discord + Telegram</strong>
+              <span>Customer-owned alert delivery</span>
+            </article>
+            <article class="hero-metric">
+              <strong>Squire to Guardian</strong>
+              <span>Free visibility through shared shielding</span>
+            </article>
+          </div>
           <div class="hero-actions">
             <a class="btn btn-primary" href="/app/?plan=squire">Start Free</a>
-            <a class="btn btn-muted" href="/app/">Sign In To Customer App</a>
+            <a class="btn btn-muted" href="/app/">Open Customer Workspace</a>
           </div>
           <div class="hero-badges">
             <span class="badge">Nginx</span>
@@ -57,7 +72,7 @@
         </div>
 
         <div class="hero-visual" data-active-card="center">
-          <p class="hero-visual-hint">Tap any panel to bring it forward.</p>
+          <p class="hero-visual-hint">Interactive product preview</p>
 
           <article
             class="signal-card hero-card signal-card-left"
@@ -66,12 +81,12 @@
             tabindex="0"
             aria-pressed="false"
           >
-            <p class="mock-kicker">Customer Delivery</p>
-            <h2>Discord and Telegram go to the customer, not the operator.</h2>
+            <p class="mock-kicker">Customer delivery</p>
+            <h2>Alerts go to your team, not to somebody else’s inbox.</h2>
             <ul>
-              <li>Account-owned destinations</li>
-              <li>Per-plan channel control</li>
-              <li>Clear install guidance after signup</li>
+              <li>Discord for every plan</li>
+              <li>Telegram for paid plans</li>
+              <li>Connected inside the workspace</li>
             </ul>
           </article>
 
@@ -95,16 +110,17 @@
                 <span class="radar-ping ping-a"></span>
                 <span class="radar-ping ping-b"></span>
                 <span class="radar-ping ping-c"></span>
-                <span class="radar-core">SK</span>
+                <span class="radar-core">
+                  <img
+                    src="/site/security-knight-icon.png"
+                    alt="Security Knight logo"
+                    class="radar-core-logo"
+                  />
+                </span>
               </div>
               <div class="board-copy">
-                <p class="mock-kicker">What the platform does</p>
-                <p class="board-title">Manager + Customer App + Shared Shield</p>
-                <p class="board-text">
-                  Public landing page for acquisition. Customer app for onboarding, billing,
-                  integrations, servers, radar, and incident history. Manager for ingest,
-                  notifications, and the blacklist engine.
-                </p>
+                <p class="mock-kicker">Inside the workspace</p>
+                <p class="board-title">Incidents, delivery channels, and protection status in one place.</p>
               </div>
             </div>
           </article>
@@ -116,40 +132,58 @@
             tabindex="0"
             aria-pressed="false"
           >
-            <p class="mock-kicker">How Customers Move</p>
+            <p class="mock-kicker">Fast setup</p>
             <ol>
               <li>Choose a plan</li>
-              <li>Free signup or hosted checkout</li>
-              <li>Open customer app</li>
+              <li>Create the workspace</li>
               <li>Link Discord and Telegram</li>
-              <li>Install the agent on their server</li>
+              <li>Add a server and copy the key</li>
+              <li>Install the agent safely</li>
             </ol>
           </article>
         </div>
       </section>
 
+      <section class="hero-strip">
+        <article class="hero-strip-card">
+          <p class="proof-kicker">Lightweight agent</p>
+          <strong>One agent per Linux server, built for log visibility without the noise.</strong>
+          <p>No inbound tunnel, no browser extension, no custom console to babysit.</p>
+        </article>
+        <article class="hero-strip-card">
+          <p class="proof-kicker">Customer-owned alerts</p>
+          <strong>Your incidents stay in your workspace and your delivery channels.</strong>
+          <p>Link Discord in every plan and Telegram on paid plans from inside the workspace.</p>
+        </article>
+        <article class="hero-strip-card">
+          <p class="proof-kicker">Protection path</p>
+          <strong>Start with visibility, then upgrade into account or shared shielding.</strong>
+          <p>Knight keeps protection scoped to your account. Guardian unlocks the shared shield.</p>
+        </article>
+      </section>
+
       <section id="about" class="section-shell">
         <div class="section-copy">
           <p class="kicker">About</p>
-          <h2>Security Knight is built for the gap between “I know logs exist” and “I know what is happening right now.”</h2>
+          <h2>Security Knight exists for teams that know they should monitor their servers but do not want to run a full security operations stack.</h2>
           <p>
-            It is for operators who need a real product surface: a public site to explain the
-            service, a customer app to configure integrations and connect servers, and a manager
-            that turns raw log events into action.
+            It turns raw server activity into a product your customers can actually use: a clean
+            landing page, a customer workspace for integrations and servers, a readable incident
+            feed, and a manager that scores bad IPs and routes alerts safely.
           </p>
         </div>
         <div class="feature-grid">
           <article class="feature-card">
             <strong>Readable security stories</strong>
-            <p>AI-assisted summaries for paid plans so operators do not have to translate logs in real time.</p>
+            <p>Paid plans translate technical events into short operator language instead of dumping raw log fragments on your team.</p>
           </article>
           <article class="feature-card">
             <strong>Customer-owned destinations</strong>
-            <p>Discord and Telegram are linked inside the customer app so alerts are delivered to the right team.</p>
+            <p>Discord and Telegram are connected inside the customer workspace so alerts reach the right people automatically.</p>
           </article>
           <article class="feature-card">
             <strong>Shared intelligence</strong>
-            <p>Guardian customers benefit from a broader bad-IP shield while Knight keeps protection scoped to the account.</p>
+            <p>Knight customers get account-level protection. Guardian customers participate in the shared network blacklist.</p>
           </article>
         </div>
       </section>
@@ -157,23 +191,23 @@
       <section id="benefits" class="section-shell">
         <div class="section-copy narrow">
           <p class="kicker">How It Helps</p>
-          <h2>A cleaner way to run server security for small teams.</h2>
+          <h2>A cleaner operating model for VPS security.</h2>
         </div>
         <div class="benefit-grid">
           <article class="benefit-card">
             <p class="benefit-step">01</p>
             <strong>Catch real server events</strong>
-            <p>The agent reads local Nginx, Fail2Ban, SSH, and syslog data without acting like a crawler or inbound bot.</p>
+            <p>The agent reads local Nginx, Fail2Ban, SSH, and syslog data without acting like a crawler, scanner, or inbound bot.</p>
           </article>
           <article class="benefit-card">
             <p class="benefit-step">02</p>
             <strong>Explain them clearly</strong>
-            <p>Security Knight turns technical events into usable operator language and plan-aware dashboard views.</p>
+            <p>Security Knight turns technical events into usable operator language, clearer incident history, and a customer-facing radar view.</p>
           </article>
           <article class="benefit-card">
             <p class="benefit-step">03</p>
             <strong>Route them correctly</strong>
-            <p>Customers manage their own Discord and Telegram destinations in the customer app, not through the operator’s personal accounts.</p>
+            <p>Customers manage their own Discord and Telegram destinations inside their workspace, not through the operator’s personal accounts.</p>
           </article>
         </div>
       </section>
@@ -215,11 +249,11 @@
           </article>
           <article class="use-card">
             <strong>Client fleet monitoring</strong>
-            <p>Provision multiple server keys under one account and keep each customer’s destinations inside their own workspace.</p>
+            <p>Provision multiple server keys under one account and keep each customer’s Discord and Telegram settings inside their own workspace.</p>
           </article>
           <article class="use-card">
             <strong>Shared bad-IP intelligence</strong>
-            <p>Use Guardian as the monetized DaaS layer for broader protection across the network.</p>
+            <p>Use Guardian as the monetized DaaS layer that promotes repeat attackers into a broader shared protection feed.</p>
           </article>
         </div>
       </section>
@@ -228,7 +262,7 @@
         <div class="section-copy narrow">
           <p class="kicker">Pricing</p>
           <h2>Three plans, one product path.</h2>
-          <p>Clicking a plan takes the visitor into the customer app. Free starts instantly. Paid plans continue to hosted checkout and then return to onboarding.</p>
+          <p>Free starts inside the workspace immediately. Paid plans continue to checkout, then return the customer to onboarding and server setup.</p>
         </div>
         <div class="pricing-grid">
           <article class="pricing-card">
@@ -271,19 +305,19 @@
 
       <section class="section-shell onboarding-shell">
         <div class="section-copy">
-          <p class="kicker">How Customers Move Through The Product</p>
+          <p class="kicker">How Setup Works</p>
           <h2>What happens after someone clicks a plan</h2>
         </div>
         <div class="flow-grid">
           <article class="flow-card">
             <span>1</span>
-            <strong>Landing page to customer app</strong>
-            <p>The public site explains the product and sends the visitor to the customer app with the chosen plan preselected.</p>
+            <strong>Choose the plan</strong>
+            <p>The visitor selects Squire, Knight, or Guardian and lands in the customer workflow with the plan already selected.</p>
           </article>
           <article class="flow-card">
             <span>2</span>
-            <strong>Signup or checkout</strong>
-            <p>Squire creates the workspace immediately. Knight and Guardian continue to checkout and return to the app after payment.</p>
+            <strong>Create the workspace</strong>
+            <p>Squire creates the workspace immediately. Knight and Guardian continue to checkout and come back after payment.</p>
           </article>
           <article class="flow-card">
             <span>3</span>
@@ -293,7 +327,7 @@
           <article class="flow-card">
             <span>4</span>
             <strong>Install the agent safely</strong>
-            <p>The workspace generates the install key, command, and step-by-step docs for the customer’s Linux server.</p>
+            <p>The workspace generates the install key, safe server instructions, and the commands needed for the customer’s Linux machine.</p>
           </article>
         </div>
       </section>
@@ -301,35 +335,60 @@
       <section id="docs" class="section-shell">
         <div class="section-copy narrow">
           <p class="kicker">Docs</p>
-          <h2>Safe deployment and onboarding references</h2>
+          <h2>Customer-friendly docs for safe deployment and onboarding</h2>
         </div>
         <div class="docs-grid">
           <article class="doc-card">
             <strong>Installation guide</strong>
-            <p>How to connect a Linux server, what permissions are needed, and how to keep the install safe.</p>
+            <p>How to connect a Linux server, what permissions are needed, and how to install without weakening the host.</p>
             <a class="link" href="/docs/?doc=installation" target="_blank" rel="noreferrer">Open installation guide</a>
           </article>
           <article class="doc-card">
             <strong>Getting started</strong>
-            <p>What happens after signup, where alerts go, and what customers should do first.</p>
+            <p>What happens after signup, where alerts go, and what a customer should do in the first ten minutes.</p>
             <a class="link" href="/docs/?doc=getting-started" target="_blank" rel="noreferrer">Open getting started</a>
           </article>
           <article class="doc-card">
             <strong>Customer app guide</strong>
-            <p>How to sign in, link Discord or Telegram, provision servers, and read the radar and incident feed.</p>
+            <p>How to sign in, connect destinations, provision servers, and read the radar, incidents, and protection feed.</p>
             <a class="link" href="/docs/?doc=customer-app" target="_blank" rel="noreferrer">Open customer app guide</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="section-shell">
+        <div class="section-copy narrow">
+          <p class="kicker">Common Questions</p>
+          <h2>The questions serious customers usually ask before they install.</h2>
+        </div>
+        <div class="faq-grid">
+          <article class="faq-card">
+            <strong>Will Security Knight get blocked by Fail2Ban?</strong>
+            <p>No. The agent tails local logs and makes outbound HTTPS calls to the manager. It does not brute-force, crawl, or probe your server.</p>
+          </article>
+          <article class="faq-card">
+            <strong>Where do my alerts go?</strong>
+            <p>To the Discord channel or Telegram chat your team connects inside the customer workspace. They do not get routed to the operator’s personal accounts.</p>
+          </article>
+          <article class="faq-card">
+            <strong>Can I start free and upgrade later?</strong>
+            <p>Yes. Start on Squire, connect one server, and upgrade later if you want AI stories, Telegram, or broader protection.</p>
+          </article>
+          <article class="faq-card">
+            <strong>What do I install on the server?</strong>
+            <p>A lightweight Node agent that reads the selected logs, syncs blacklist updates, and reports threat events back to your workspace.</p>
           </article>
         </div>
       </section>
 
       <section class="cta-band">
         <div>
-          <p class="kicker">Ready To Refocus The Product</p>
-          <h2>Start on the free plan or open the customer app.</h2>
+          <p class="kicker">Ready To Get Real Visibility</p>
+          <h2>Start free, connect a server, and move alerts into your own workspace.</h2>
         </div>
         <div class="cta-actions">
           <a class="btn btn-primary" href="/app/?plan=squire">Start Free</a>
-          <a class="btn btn-muted" href="/app/">Open Customer App</a>
+          <a class="btn btn-muted" href="/docs/?doc=installation">Read The Install Guide</a>
         </div>
       </section>
     </div>

@@ -264,6 +264,7 @@ function renderAccountSummary(overview) {
     ["Company", account.companyName],
     ["Plan", `${titleCase(account.plan)} · ${titleCase(account.billingStatus)}`],
     ["Destinations", destinations.join(" · ")],
+    ["Privacy", "Only the Discord channel and Telegram chat saved on this workspace receive alerts."],
     [
       "Workspace Links",
       `Site ${state.links.publicSiteUrl} · App ${state.links.customerAppUrl} · Docs ${state.links.docsBaseUrl}`
@@ -279,8 +280,8 @@ function renderAccountSummary(overview) {
 
   elements.settingsTelegram.disabled = !account.features.channels.telegram;
   elements.settingsHelper.textContent = account.features.channels.telegram
-    ? "Telegram is available on this plan. Message your bot or group, collect the chat ID, and save it here."
-    : "Telegram delivery is not included on Squire. Upgrade to Knight or Guardian to unlock it.";
+    ? "Use a private Discord channel and your own Telegram bot chat or team group. Never point multiple customers at one shared destination."
+    : "Squire includes Discord only. Save one private Discord channel for this workspace, or upgrade to Knight or Guardian to unlock Telegram.";
 }
 
 function buildInstallCommand(overview, server) {
@@ -313,13 +314,17 @@ function renderTelegramPanel(overview) {
 
   if (username) {
     pieces.push(
-      `<p class="small-copy"><a class="link" href="https://t.me/${username}" target="_blank" rel="noreferrer">Open your Security Knight bot</a>, send it a message, then paste the chat ID above.</p>`
+      `<p class="small-copy"><a class="link" href="https://t.me/${username}" target="_blank" rel="noreferrer">Open your Security Knight bot</a>, send it a message from your private chat or your team's private group, then paste that chat ID above.</p>`
     );
   } else {
     pieces.push(
-      `<p class="small-copy">Ask the operator for the official bot username, then message it and paste your chat ID above.</p>`
+      `<p class="small-copy">Ask the operator for the official bot username, then message it from your private chat or team group and paste that chat ID above.</p>`
     );
   }
+
+  pieces.push(
+    '<p class="small-copy">Keep one Telegram destination per workspace. If two customers share one group, both will receive the same alerts.</p>'
+  );
 
   elements.telegramPanel.innerHTML = pieces.join("");
 }

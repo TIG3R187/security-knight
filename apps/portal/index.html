@@ -199,8 +199,20 @@
             <div class="card-head">
               <div>
                 <p class="kicker">Integrations</p>
-                <h2>Workspace settings and delivery channels</h2>
+                <h2>Workspace settings and private delivery channels</h2>
               </div>
+            </div>
+            <div class="destination-note">
+              <p class="destination-note-title">Private destinations only</p>
+              <p class="destination-note-copy">
+                This workspace owns its own Discord and Telegram routes. Do not reuse a shared demo
+                channel or one global Telegram group for multiple customers.
+              </p>
+              <ul class="destination-note-list">
+                <li>Discord: use a private customer channel, ideally inside the customer's own server.</li>
+                <li>Telegram: use the customer's own private bot chat or team group.</li>
+                <li>All servers in this workspace inherit these destinations when you save them.</li>
+              </ul>
             </div>
             <form id="settings-form" class="stack">
               <label class="field">
@@ -213,14 +225,26 @@
               </label>
               <label class="field">
                 <span>Discord Channel ID</span>
-                <input id="settings-discord" type="text" placeholder="123456789012345678" />
+                <input
+                  id="settings-discord"
+                  type="text"
+                  placeholder="Private customer channel ID"
+                />
               </label>
               <label class="field">
                 <span>Telegram Chat ID</span>
-                <input id="settings-telegram" type="text" placeholder="123456789 or -100..." />
+                <input
+                  id="settings-telegram"
+                  type="text"
+                  placeholder="Private bot DM or customer group ID"
+                />
               </label>
               <p id="settings-helper" class="helper-copy"></p>
-              <button class="btn btn-primary" type="submit">Save Destinations</button>
+              <div class="doc-links integration-links">
+                <a class="link" href="/docs/?doc=discord" target="_blank" rel="noreferrer">Discord setup</a>
+                <a class="link" href="/docs/?doc=telegram" target="_blank" rel="noreferrer">Telegram setup</a>
+              </div>
+              <button class="btn btn-primary" type="submit">Save Private Destinations</button>
             </form>
             <div class="danger-box">
               <div>

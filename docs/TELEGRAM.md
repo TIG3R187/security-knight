@@ -1,6 +1,6 @@
 # Telegram Setup
 
-Telegram support is per client. The manager needs a global bot token, and each client row needs the chat ID where alerts should be sent.
+Telegram support is configured at the workspace level. The manager needs one global bot token, and each workspace saves its own Telegram chat ID.
 
 Plan note:
 
@@ -40,14 +40,24 @@ For a group:
 2. Send a message in the group.
 3. Use `getUpdates` and find the group `chat.id`.
 
-## 3. Attach the Chat to a Client
+## 3. Attach the Chat to the Workspace
 
-Update the client row in Supabase:
+Save the chat ID in the customer app, or update the account/client rows in Supabase if you are onboarding manually.
+
+Example:
 
 ```sql
-update public.clients
+update public.customer_accounts
 set telegram_chat_id = '123456789'
-where api_key = 'sk-live-my-vps-001';
+where account_code = 'acct_example';
 ```
 
-If a client row has both `discord_channel_id` and `telegram_chat_id`, Security Knight sends the alert to both destinations.
+If a workspace has both `discord_channel_id` and `telegram_chat_id`, Security Knight sends the alert to both destinations.
+
+## Production rule
+
+Use one private Telegram destination per customer workspace.
+
+- direct chat is fine for one operator
+- a private team group is better for production teams
+- never reuse the same Telegram group across different customers

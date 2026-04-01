@@ -60,6 +60,7 @@ Today the platform includes:
 
 - [Getting Started](c:/Users/USER/Documents/security knight/docs/GETTING_STARTED.md)
 - [Customer App](c:/Users/USER/Documents/security knight/docs/CUSTOMER_PORTAL.md)
+- [Discord Setup](c:/Users/USER/Documents/security knight/docs/DISCORD.md)
 - [Plans and Entitlements](c:/Users/USER/Documents/security knight/docs/PLANS.md)
 - [Installation Guide](c:/Users/USER/Documents/security knight/docs/INSTALLATION.md)
 - [Deployment Notes](c:/Users/USER/Documents/security knight/docs/DEPLOYMENT.md)
