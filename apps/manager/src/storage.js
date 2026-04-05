@@ -1111,6 +1111,8 @@ class SupabaseStorage {
       .from("customer_accounts")
       .select("*")
       .eq("contact_email", String(contactEmail || "").trim().toLowerCase())
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (error) {

@@ -195,9 +195,9 @@ export class SecurityService {
       throw httpError(400, "An account access key is required");
     }
 
-    const account = await this.storage.getCustomerAccountByContactEmail(normalizedEmail);
+    const account = await this.storage.getCustomerAccountByPortalAccessToken(providedAccessToken);
 
-    if (!account || account.portalAccessToken !== providedAccessToken) {
+    if (!account || String(account.contactEmail || "").toLowerCase() !== normalizedEmail) {
       throw httpError(401, "Invalid email or account access key");
     }
 
@@ -288,6 +288,46 @@ export class SecurityService {
     return {
       session: updated,
       checkoutUrl: checkout.url
+    };
+  }
+
+  async createAdminCustomer({ companyName, contactEmail, plan, firstServerName }) {
+    const validated = this.validateCustomerSignupInput({
+      companyName,
+      contactEmail,
+      plan,
+      firstServerName
+    });
+
+    let account;
+
+    try {
+      account = await this.storage.createCustomerAccount({
+        companyName: validated.companyName,
+        contactEmail: validated.contactEmail,
+        plan: validated.plan
+      });
+    } catch (error) {
+      if (error.statusCode) {
+        throw error;
+      }
+
+      if (error.code === "account_exists" || error.code === "23505") {
+        throw httpError(409, "A customer account with this email already exists");
+      }
+
+      throw error;
+    }
+
+    const serverName = validated.firstServerName || "Demo Server";
+    const server = await this.storage.createClientForAccount({
+      accountCode: account.accountCode,
+      name: serverName
+    });
+
+    return {
+      account,
+      server
     };
   }
 

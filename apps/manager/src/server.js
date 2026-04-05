@@ -18,26 +18,39 @@ function parseCsv(value) {
     .filter(Boolean);
 }
 
+function sanitizeEnv(value) {
+  const raw = String(value || "").trim();
+
+  if (
+    (raw.startsWith("\"") && raw.endsWith("\"") && raw.length > 1) ||
+    (raw.startsWith("'") && raw.endsWith("'") && raw.length > 1)
+  ) {
+    return raw.slice(1, -1).trim();
+  }
+
+  return raw;
+}
+
 const config = {
   port: Number.parseInt(process.env.PORT || "4000", 10),
-  managerAdminKey: process.env.MANAGER_ADMIN_KEY || "change-me",
-  partnerApiKeys: parseCsv(process.env.PARTNER_API_KEYS || ""),
-  managerBaseUrl: process.env.MANAGER_BASE_URL || process.env.PUBLIC_MANAGER_URL || "",
-  publicSiteUrl: process.env.PUBLIC_SITE_URL || "",
-  railwayPublicDomain: process.env.RAILWAY_PUBLIC_DOMAIN || "",
-  lemonApiKey: process.env.LEMON_SQUEEZY_API_KEY || "",
-  lemonStoreId: process.env.LEMON_SQUEEZY_STORE_ID || "",
-  lemonKnightVariantId: process.env.LEMON_SQUEEZY_KNIGHT_VARIANT_ID || "",
-  lemonGuardianVariantId: process.env.LEMON_SQUEEZY_GUARDIAN_VARIANT_ID || "",
-  lemonWebhookSecret: process.env.LEMON_SQUEEZY_WEBHOOK_SECRET || "",
-  geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-  discordBotToken: process.env.DISCORD_BOT_TOKEN || "",
-  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",
-  telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME || "",
-  supabaseUrl: process.env.SUPABASE_URL || "",
-  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-  localClientsJson: process.env.LOCAL_CLIENTS_JSON || "",
+  managerAdminKey: sanitizeEnv(process.env.MANAGER_ADMIN_KEY) || "change-me",
+  partnerApiKeys: parseCsv(sanitizeEnv(process.env.PARTNER_API_KEYS || "")),
+  managerBaseUrl: sanitizeEnv(process.env.MANAGER_BASE_URL) || sanitizeEnv(process.env.PUBLIC_MANAGER_URL),
+  publicSiteUrl: sanitizeEnv(process.env.PUBLIC_SITE_URL),
+  railwayPublicDomain: sanitizeEnv(process.env.RAILWAY_PUBLIC_DOMAIN),
+  lemonApiKey: sanitizeEnv(process.env.LEMON_SQUEEZY_API_KEY),
+  lemonStoreId: sanitizeEnv(process.env.LEMON_SQUEEZY_STORE_ID),
+  lemonKnightVariantId: sanitizeEnv(process.env.LEMON_SQUEEZY_KNIGHT_VARIANT_ID),
+  lemonGuardianVariantId: sanitizeEnv(process.env.LEMON_SQUEEZY_GUARDIAN_VARIANT_ID),
+  lemonWebhookSecret: sanitizeEnv(process.env.LEMON_SQUEEZY_WEBHOOK_SECRET),
+  geminiApiKey: sanitizeEnv(process.env.GEMINI_API_KEY),
+  geminiModel: sanitizeEnv(process.env.GEMINI_MODEL) || "gemini-2.5-flash",
+  discordBotToken: sanitizeEnv(process.env.DISCORD_BOT_TOKEN),
+  telegramBotToken: sanitizeEnv(process.env.TELEGRAM_BOT_TOKEN),
+  telegramBotUsername: sanitizeEnv(process.env.TELEGRAM_BOT_USERNAME),
+  supabaseUrl: sanitizeEnv(process.env.SUPABASE_URL),
+  supabaseServiceRoleKey: sanitizeEnv(process.env.SUPABASE_SERVICE_ROLE_KEY),
+  localClientsJson: sanitizeEnv(process.env.LOCAL_CLIENTS_JSON),
   globalThreatMinDistinctClients: Number.parseInt(
     process.env.GLOBAL_THREAT_MIN_DISTINCT_CLIENTS || "5",
     10
@@ -662,6 +675,27 @@ app.post("/api/v1/customer/cancel", requireCustomerAccessToken, async (req, res)
     res.json({
       ok: true,
       account
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
+app.post("/api/v1/admin/demo-customer", requireAdminKey, async (req, res) => {
+  try {
+    const result = await securityService.createAdminCustomer({
+      companyName: req.body?.companyName,
+      contactEmail: req.body?.contactEmail,
+      plan: req.body?.plan,
+      firstServerName: req.body?.firstServerName
+    });
+
+    res.status(201).json({
+      ok: true,
+      account: result.account,
+      server: result.server
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({

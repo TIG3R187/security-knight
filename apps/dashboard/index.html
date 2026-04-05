@@ -141,7 +141,13 @@
               aria-hidden="true"
             ></svg>
             <div class="shield-core">
-              <div class="shield-core-mark">SK</div>
+              <div class="shield-core-mark">
+                <img
+                  src="/ops/security-knight-icon.png"
+                  alt="Security Knight"
+                  class="shield-core-logo"
+                />
+              </div>
               <div>
                 <p class="shield-core-label">Protected Fleet Core</p>
                 <p class="shield-core-subtext">Incoming vectors converge here</p>
@@ -193,6 +199,45 @@
               <div id="severity-bars" class="bar-stack"></div>
             </div>
           </div>
+        </section>
+
+        <section class="panel panel-half">
+          <div class="panel-head">
+            <div>
+              <p class="kicker">Demo Workspace</p>
+              <h2>Create a Guardian test profile</h2>
+            </div>
+          </div>
+          <form id="demo-form" class="control-panel">
+            <div class="control-row">
+              <label for="demo-company">Company Name</label>
+              <input id="demo-company" name="companyName" type="text" placeholder="Security Knight Demo" required />
+            </div>
+            <div class="control-row">
+              <label for="demo-email">Work Email</label>
+              <input id="demo-email" name="contactEmail" type="email" placeholder="demo@securityknight.local" required />
+            </div>
+            <div class="control-grid">
+              <div class="control-row">
+                <label for="demo-plan">Plan</label>
+                <select id="demo-plan" name="plan">
+                  <option value="guardian">Guardian</option>
+                  <option value="knight">Knight</option>
+                  <option value="squire">Squire</option>
+                </select>
+              </div>
+              <div class="control-row">
+                <label for="demo-server">Server Name</label>
+                <input id="demo-server" name="firstServerName" type="text" placeholder="Demo Edge 1" />
+              </div>
+            </div>
+            <div class="control-actions">
+              <button type="submit" class="btn btn-primary">Create Demo Workspace</button>
+            </div>
+            <div id="demo-result" class="demo-result">
+              <p class="small-copy">Submit to generate a workspace access key and server install key.</p>
+            </div>
+          </form>
         </section>
 
         <section class="panel panel-wide">

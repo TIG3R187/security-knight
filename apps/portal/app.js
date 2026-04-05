@@ -821,6 +821,32 @@ function bindEvents() {
   elements.signOut.addEventListener("click", handleSignOut);
   elements.deleteAccount.addEventListener("click", handleDeleteAccount);
   elements.cancelService.addEventListener("click", handleCancelService);
+  document.querySelector(".topbar-nav")?.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-nav-target]");
+
+    if (!link) {
+      return;
+    }
+
+    const target = link.getAttribute("data-nav-target");
+
+    if (!elements.portalApp.classList.contains("hidden")) {
+      return;
+    }
+
+    if (target === "workspace-docs") {
+      event.preventDefault();
+      window.open("/docs/?doc=installation", "_blank", "noreferrer");
+      setStatus("Open the install guide, then return here to sign in to the workspace.", "success");
+      return;
+    }
+
+    if (target === "workspace-live") {
+      event.preventDefault();
+      document.querySelector("#workspace-start")?.scrollIntoView({ behavior: "smooth" });
+      setStatus("Open your workspace first to unlock Live View.", "success");
+    }
+  });
 
   for (const button of elements.themeButtons) {
     button.addEventListener("click", () => {

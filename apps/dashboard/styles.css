@@ -339,6 +339,15 @@ select {
   z-index: 1;
 }
 
+.demo-result {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+}
+
 .control-row {
   display: flex;
   flex-direction: column;
@@ -643,7 +652,7 @@ select {
   padding: 14px 16px;
   border-radius: 20px;
   background: rgba(9, 16, 24, 0.66);
-  border: 1px solid rgba(63, 212, 175, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24);
   transform: translate(-50%, -50%);
   backdrop-filter: blur(16px);
@@ -651,7 +660,7 @@ select {
 
 html[data-theme="light"] .shield-core {
   background: rgba(255, 251, 244, 0.78);
-  border-color: rgba(13, 127, 105, 0.16);
+  border-color: rgba(23, 20, 18, 0.08);
 }
 
 .shield-core-mark {
@@ -660,11 +669,16 @@ html[data-theme="light"] .shield-core {
   width: 50px;
   height: 50px;
   border-radius: 16px;
-  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.18), transparent 40%), linear-gradient(135deg, var(--shield), color-mix(in srgb, var(--shield) 35%, black 65%));
-  color: #f7faf9;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  box-shadow: 0 0 0 8px rgba(63, 212, 175, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 6px rgba(63, 212, 175, 0.06);
+}
+
+.shield-core-logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25));
 }
 
 .shield-core-label,

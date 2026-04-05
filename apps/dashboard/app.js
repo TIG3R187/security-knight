@@ -85,6 +85,12 @@ const elements = {
   eventsFeed: document.querySelector("#events-feed"),
   blacklistBody: document.querySelector("#blacklist-body"),
   feedbackBody: document.querySelector("#feedback-body"),
+  demoForm: document.querySelector("#demo-form"),
+  demoCompany: document.querySelector("#demo-company"),
+  demoEmail: document.querySelector("#demo-email"),
+  demoPlan: document.querySelector("#demo-plan"),
+  demoServer: document.querySelector("#demo-server"),
+  demoResult: document.querySelector("#demo-result"),
   refreshEvents: document.querySelector("#refresh-events"),
   theaterArcs: document.querySelector("#theater-arcs"),
   theaterPips: document.querySelector("#theater-pips"),
@@ -173,6 +179,25 @@ async function fetchJson(pathname, { headers = {}, auth = false } = {}) {
       ...(auth ? adminHeaders() : {}),
       ...headers
     }
+  });
+
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Request failed (${response.status})`);
+  }
+
+  return payload;
+}
+
+async function postJson(pathname, body, { auth = false } = {}) {
+  const response = await fetch(withBase(pathname), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(auth ? adminHeaders() : {})
+    },
+    body: JSON.stringify(body || {})
   });
 
   const payload = await response.json().catch(() => ({}));
@@ -439,6 +464,26 @@ function renderFeedback(entries) {
   }
 }
 
+function renderDemoResult(payload) {
+  if (!payload?.account) {
+    elements.demoResult.innerHTML = '<p class="small-copy">Submit to generate a workspace access key and server install key.</p>';
+    return;
+  }
+
+  const serverKey = payload.server?.apiKey || payload.server?.api_key || "n/a";
+  elements.demoResult.innerHTML = `
+    <div class="summary-row">
+      <strong>Workspace Access Key</strong>
+      <span class="summary-value">${payload.account.portalAccessToken}</span>
+    </div>
+    <div class="summary-row">
+      <strong>Server Install Key</strong>
+      <span class="summary-value">${serverKey}</span>
+    </div>
+    <p class="small-copy">Open the customer app and sign in with the email + access key above.</p>
+  `;
+}
+
 async function manuallyBlockGlobal(ip) {
   const confirmed = window.confirm(`Promote ${ip} to the shared global blacklist?`);
 
@@ -669,9 +714,42 @@ function resetConfig() {
   clearElement(elements.eventsFeed);
   clearElement(elements.blacklistBody);
   clearElement(elements.feedbackBody);
+  if (elements.demoResult) {
+    renderDemoResult(null);
+  }
   clearElement(elements.theaterArcs);
   clearElement(elements.theaterPips);
   setStatus("Configuration cleared.");
+}
+
+async function handleDemoCreate(event) {
+  event.preventDefault();
+
+  if (!state.adminKey) {
+    setStatus("Enter the manager admin key first.", "error");
+    return;
+  }
+
+  setStatus("Creating demo workspace...");
+
+  try {
+    const payload = await postJson(
+      "/api/v1/admin/demo-customer",
+      {
+        companyName: elements.demoCompany.value.trim(),
+        contactEmail: elements.demoEmail.value.trim(),
+        plan: elements.demoPlan.value,
+        firstServerName: elements.demoServer.value.trim()
+      },
+      { auth: true }
+    );
+
+    renderDemoResult(payload);
+    await refreshDashboard();
+    setStatus("Demo workspace created.", "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
 }
 
 function bindEvents() {
@@ -689,6 +767,8 @@ function bindEvents() {
   elements.refreshEvents.addEventListener("click", async () => {
     await refreshDashboard();
   });
+
+  elements.demoForm?.addEventListener("submit", handleDemoCreate);
 
   for (const button of elements.themeButtons) {
     button.addEventListener("click", () => {
