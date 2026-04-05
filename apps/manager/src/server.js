@@ -651,6 +651,25 @@ app.delete("/api/v1/customer/account", requireCustomerAccessToken, async (req, r
   }
 });
 
+app.post("/api/v1/customer/cancel", requireCustomerAccessToken, async (req, res) => {
+  try {
+    const account = await securityService.cancelCustomerAccount({
+      accessToken: req.customerAccessToken,
+      reducedNoise: req.body?.reducedNoise,
+      recommend: req.body?.recommend
+    });
+
+    res.json({
+      ok: true,
+      account
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
 app.get("/api/v1/clients", requireAdminKey, async (req, res) => {
   try {
     const limit = Number.parseInt(String(req.query.limit || "100"), 10);
@@ -659,6 +678,22 @@ app.get("/api/v1/clients", requireAdminKey, async (req, res) => {
     res.json({
       ok: true,
       clients
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      error: error.message
+    });
+  }
+});
+
+app.get("/api/v1/cancellation-feedback", requireAdminKey, async (req, res) => {
+  try {
+    const limit = Number.parseInt(String(req.query.limit || "50"), 10);
+    const entries = await securityService.listCancellationFeedback({ limit });
+
+    res.json({
+      ok: true,
+      entries
     });
   } catch (error) {
     res.status(error.statusCode || 500).json({

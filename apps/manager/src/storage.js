@@ -282,6 +282,7 @@ class MemoryStorage {
     this.billingSessions = new Map();
     this.blacklist = new Map();
     this.events = [];
+    this.cancellationFeedback = [];
     this.bootstrapAccounts();
   }
 
@@ -569,6 +570,41 @@ class MemoryStorage {
 
     this.accounts.delete(accountCode);
     return normalizeCustomerAccount(account, 0);
+  }
+
+  async cancelCustomerAccount({ accountCode, contactEmail, plan, reducedNoise, recommend }) {
+    const account = this.getAccount(accountCode);
+
+    if (!account) {
+      return null;
+    }
+
+    const timestamp = nowIso();
+    account.billingStatus = "canceled";
+    account.updatedAt = timestamp;
+
+    for (const client of this.clients) {
+      const clientAccount = client.accountCode || client.account_code || client.id;
+      if (clientAccount === accountCode) {
+        client.enabled = false;
+      }
+    }
+
+    this.cancellationFeedback.unshift({
+      id: randomUUID(),
+      accountCode,
+      contactEmail: contactEmail || account.contactEmail || "",
+      plan: normalizePlan(plan || account.plan),
+      reducedNoise: reducedNoise ?? null,
+      recommend: recommend ?? null,
+      createdAt: timestamp
+    });
+
+    return normalizeCustomerAccount(account, this.countActiveServers(accountCode));
+  }
+
+  async listCancellationFeedback({ limit = 50 }) {
+    return this.cancellationFeedback.slice(0, limit);
   }
 
   async createBillingSession({ companyName, contactEmail, requestedPlan, firstServerName }) {
@@ -1289,6 +1325,71 @@ class SupabaseStorage {
     }
 
     return account;
+  }
+
+  async cancelCustomerAccount({ accountCode, contactEmail, plan, reducedNoise, recommend }) {
+    const account = await this.getCustomerAccountByAccountCode(accountCode);
+
+    if (!account) {
+      return null;
+    }
+
+    const { error: accountError } = await this.client
+      .from("customer_accounts")
+      .update({
+        billing_status: "canceled",
+        updated_at: nowIso()
+      })
+      .eq("account_code", accountCode);
+
+    if (accountError) {
+      throw accountError;
+    }
+
+    const { error: clientError } = await this.client
+      .from("clients")
+      .update({ enabled: false, updated_at: nowIso() })
+      .eq("account_code", accountCode);
+
+    if (clientError) {
+      throw clientError;
+    }
+
+    const { error: feedbackError } = await this.client.from("cancellation_feedback").insert({
+      account_code: accountCode,
+      contact_email: contactEmail || account.contactEmail || null,
+      plan: normalizePlan(plan || account.plan),
+      reduced_noise: typeof reducedNoise === "boolean" ? reducedNoise : null,
+      would_recommend: typeof recommend === "boolean" ? recommend : null
+    });
+
+    if (feedbackError) {
+      throw feedbackError;
+    }
+
+    return await this.getCustomerAccountByAccountCode(accountCode);
+  }
+
+  async listCancellationFeedback({ limit = 50 }) {
+    const { data, error } = await this.client
+      .from("cancellation_feedback")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw error;
+    }
+
+    return (data || []).map((row) => ({
+      id: row.id,
+      accountCode: row.account_code,
+      contactEmail: row.contact_email || "",
+      plan: row.plan || "",
+      reducedNoise: row.reduced_noise,
+      recommend: row.would_recommend,
+      createdAt: row.created_at
+    }));
   }
 
   async createBillingSession({ companyName, contactEmail, requestedPlan, firstServerName }) {

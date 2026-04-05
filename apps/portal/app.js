@@ -63,6 +63,9 @@ const elements = {
   settingsTelegram: document.querySelector("#settings-telegram"),
   settingsHelper: document.querySelector("#settings-helper"),
   deleteAccount: document.querySelector("#delete-account"),
+  cancelService: document.querySelector("#cancel-service"),
+  cancelReducedNoise: document.querySelector("#cancel-reduced-noise"),
+  cancelRecommend: document.querySelector("#cancel-recommend"),
   serverForm: document.querySelector("#server-form"),
   serverName: document.querySelector("#server-name"),
   serversBody: document.querySelector("#servers-body"),
@@ -770,6 +773,44 @@ function handleSignOut() {
   setStatus("Signed out.");
 }
 
+function parseYesNo(value) {
+  if (value === "yes") {
+    return true;
+  }
+  if (value === "no") {
+    return false;
+  }
+  return null;
+}
+
+async function handleCancelService() {
+  const confirmed = window.confirm(
+    "Deactivate this workspace and submit optional feedback? This disables all servers for this account."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  setStatus("Submitting feedback and deactivating workspace...");
+
+  try {
+    await fetchJson("/api/v1/customer/cancel", {
+      method: "POST",
+      headers: withHeaders(),
+      body: JSON.stringify({
+        reducedNoise: parseYesNo(elements.cancelReducedNoise.value),
+        recommend: parseYesNo(elements.cancelRecommend.value)
+      })
+    });
+
+    handleSignOut();
+    setStatus("Workspace deactivated. Follow the uninstall steps above to remove the agent.", "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
+
 function bindEvents() {
   elements.signupForm.addEventListener("submit", handleSignup);
   elements.signupPlan.addEventListener("change", updateSignupMode);
@@ -779,6 +820,7 @@ function bindEvents() {
   elements.serversBody.addEventListener("click", handleServerDelete);
   elements.signOut.addEventListener("click", handleSignOut);
   elements.deleteAccount.addEventListener("click", handleDeleteAccount);
+  elements.cancelService.addEventListener("click", handleCancelService);
 
   for (const button of elements.themeButtons) {
     button.addEventListener("click", () => {

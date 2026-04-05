@@ -124,3 +124,12 @@ Once saved, Discord alerts go only to that channel.
 5. Run the install command on that Linux machine.
 6. Trigger one test event.
 7. Confirm the incident appears in the app and your alert destination.
+
+## Discontinue the service
+
+If you want to stop using Security Knight:
+
+1. Use the **Discontinue Service** section in the customer app to submit optional feedback.
+2. Follow the uninstall steps to remove the agent from your server.
+
+The uninstall steps are also listed in the installation guide.

@@ -133,3 +133,19 @@ It only:
 - polls for protection updates
 
 Because of that, your local Fail2Ban setup should not classify the agent as a malicious bot.
+
+## Uninstall the agent
+
+If you discontinue Security Knight, remove the agent from your server:
+
+```bash
+sudo systemctl stop security-knight-agent
+sudo systemctl disable security-knight-agent
+sudo rm /etc/systemd/system/security-knight-agent.service
+sudo systemctl daemon-reload
+sudo rm -rf /opt/security-knight
+sudo userdel -r security-knight
+```
+
+If you installed to a different repo path or service name, replace `/opt/security-knight` and
+`security-knight-agent` accordingly.

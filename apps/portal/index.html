@@ -259,6 +259,61 @@
                 Delete Workspace
               </button>
             </div>
+            <div class="discontinue-box">
+              <div>
+                <p class="kicker">Discontinue Service</p>
+                <h3>Uninstall the agent and deactivate this workspace</h3>
+                <p class="helper-copy">
+                  Use this when you want to stop Security Knight entirely. Your workspace will be
+                  deactivated, and you can remove the agent from your server.
+                </p>
+              </div>
+              <div class="install-steps">
+                <article class="summary-row">
+                  <strong>1. Stop the agent service</strong>
+                  <span class="summary-value">Disable the service so it stops reporting events.</span>
+                </article>
+                <article class="summary-row">
+                  <strong>2. Remove the systemd unit</strong>
+                  <span class="summary-value">This prevents the agent from restarting.</span>
+                </article>
+                <article class="summary-row">
+                  <strong>3. Delete the repo directory</strong>
+                  <span class="summary-value">Remove the Security Knight repo from the server.</span>
+                </article>
+              </div>
+              <pre class="code-block">sudo systemctl stop security-knight-agent
+sudo systemctl disable security-knight-agent
+sudo rm /etc/systemd/system/security-knight-agent.service
+sudo systemctl daemon-reload
+sudo rm -rf /opt/security-knight
+sudo userdel -r security-knight</pre>
+              <div class="survey-grid">
+                <label class="field">
+                  <span>Did Security Knight reduce your alert noise?</span>
+                  <select id="cancel-reduced-noise">
+                    <option value="">Optional</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Would you recommend Security Knight to another team?</span>
+                  <select id="cancel-recommend">
+                    <option value="">Optional</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </label>
+              </div>
+              <button id="cancel-service" class="btn btn-muted" type="button">
+                Submit Feedback And Deactivate
+              </button>
+              <p class="helper-copy">
+                Feedback is optional. If you only want to remove the agent, follow the uninstall
+                steps and leave this workspace active.
+              </p>
+            </div>
           </article>
 
           <article id="workspace-docs" class="card">

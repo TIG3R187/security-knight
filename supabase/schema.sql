@@ -134,6 +134,19 @@ alter table billing_sessions
 create index if not exists billing_sessions_contact_email_idx on billing_sessions(contact_email);
 create index if not exists billing_sessions_status_idx on billing_sessions(status);
 
+create table if not exists cancellation_feedback (
+  id uuid primary key default gen_random_uuid(),
+  account_code text not null,
+  contact_email text,
+  plan text,
+  reduced_noise boolean,
+  would_recommend boolean,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists cancellation_feedback_account_code_idx on cancellation_feedback(account_code);
+create index if not exists cancellation_feedback_created_at_idx on cancellation_feedback(created_at);
+
 create table if not exists global_blacklist (
   ip text primary key,
   status text not null default 'observed' check (status in ('observed', 'global', 'manual_global')),

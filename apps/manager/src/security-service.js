@@ -418,6 +418,23 @@ export class SecurityService {
     return deleted;
   }
 
+  async cancelCustomerAccount({ accessToken, reducedNoise, recommend }) {
+    const account = await this.authenticateCustomerPortal(accessToken);
+    const canceled = await this.storage.cancelCustomerAccount({
+      accountCode: account.accountCode,
+      contactEmail: account.contactEmail,
+      plan: account.plan,
+      reducedNoise: typeof reducedNoise === "boolean" ? reducedNoise : null,
+      recommend: typeof recommend === "boolean" ? recommend : null
+    });
+
+    if (!canceled) {
+      throw httpError(404, "Customer account not found");
+    }
+
+    return canceled;
+  }
+
   buildPortalClientRecord(account) {
     return {
       id: `portal-${account.accountCode}`,
@@ -493,6 +510,10 @@ export class SecurityService {
         protectionEntries: protectionFeed.length
       }
     };
+  }
+
+  async listCancellationFeedback({ limit = 50 }) {
+    return this.storage.listCancellationFeedback({ limit });
   }
 
   async processThreatReport({ apiKey, report }) {

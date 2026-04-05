@@ -460,6 +460,31 @@ a {
   line-height: 1.1;
 }
 
+.discontinue-box {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(201, 138, 37, 0.22);
+  background:
+    linear-gradient(140deg, rgba(201, 138, 37, 0.1), transparent 45%),
+    var(--card-strong);
+}
+
+.discontinue-box h3 {
+  margin: 8px 0 10px;
+  font-family: "Rockwell", "Georgia", serif;
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+
+.survey-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -968,6 +993,10 @@ html[data-theme="light"] .shield-core {
   .danger-box {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .survey-grid {
+    grid-template-columns: 1fr;
   }
 
   .hero-copy h1 {

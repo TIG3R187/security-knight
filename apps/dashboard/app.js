@@ -84,6 +84,7 @@ const elements = {
   clientsBody: document.querySelector("#clients-body"),
   eventsFeed: document.querySelector("#events-feed"),
   blacklistBody: document.querySelector("#blacklist-body"),
+  feedbackBody: document.querySelector("#feedback-body"),
   refreshEvents: document.querySelector("#refresh-events"),
   theaterArcs: document.querySelector("#theater-arcs"),
   theaterPips: document.querySelector("#theater-pips"),
@@ -404,6 +405,40 @@ function renderBlacklist(entries) {
   }
 }
 
+function renderFeedback(entries) {
+  clearElement(elements.feedbackBody);
+
+  if (!entries.length) {
+    renderEmpty(elements.feedbackBody, "No cancellation feedback yet.");
+    return;
+  }
+
+  for (const entry of entries) {
+    const row = document.createElement("tr");
+    const reducedNoise =
+      entry.reducedNoise === null || entry.reducedNoise === undefined
+        ? "n/a"
+        : entry.reducedNoise
+          ? "Yes"
+          : "No";
+    const recommend =
+      entry.recommend === null || entry.recommend === undefined
+        ? "n/a"
+        : entry.recommend
+          ? "Yes"
+          : "No";
+
+    row.innerHTML = `
+      <td>${entry.accountCode || "Unknown"}</td>
+      <td>${titleCase(entry.plan || "n/a")}</td>
+      <td>${reducedNoise}</td>
+      <td>${recommend}</td>
+      <td>${formatTime(entry.createdAt)}</td>
+    `;
+    elements.feedbackBody.append(row);
+  }
+}
+
 async function manuallyBlockGlobal(ip) {
   const confirmed = window.confirm(`Promote ${ip} to the shared global blacklist?`);
 
@@ -547,7 +582,15 @@ async function refreshDashboard() {
 
   try {
     const since = new Date(Date.now() - state.windowHours * 60 * 60 * 1000).toISOString();
-    const [health, plans, summaryPayload, clientsPayload, eventsPayload, blacklistPayload] =
+    const [
+      health,
+      plans,
+      summaryPayload,
+      clientsPayload,
+      eventsPayload,
+      blacklistPayload,
+      feedbackPayload
+    ] =
       await Promise.all([
         fetchJson("/healthz"),
         fetchJson("/api/v1/plans"),
@@ -561,7 +604,8 @@ async function refreshDashboard() {
         ),
         fetchJson(`/api/v1/global-blacklist?limit=100&since=${encodeURIComponent(since)}`, {
           auth: true
-        })
+        }),
+        fetchJson("/api/v1/cancellation-feedback?limit=50", { auth: true })
       ]);
 
     renderMetricCards(summaryPayload.summary);
@@ -579,6 +623,7 @@ async function refreshDashboard() {
     renderClients(clientsPayload.clients);
     renderEvents(eventsPayload.events);
     renderBlacklist(blacklistPayload.entries);
+    renderFeedback(feedbackPayload.entries);
     renderThreatTheater(eventsPayload.events);
 
     const statusBits = [
@@ -623,6 +668,7 @@ function resetConfig() {
   clearElement(elements.clientsBody);
   clearElement(elements.eventsFeed);
   clearElement(elements.blacklistBody);
+  clearElement(elements.feedbackBody);
   clearElement(elements.theaterArcs);
   clearElement(elements.theaterPips);
   setStatus("Configuration cleared.");
