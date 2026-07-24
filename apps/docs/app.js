@@ -14,6 +14,13 @@ const DOCS = [
     chip: "Server Setup"
   },
   {
+    id: "server-setup",
+    title: "Server Setup and Instructions",
+    description: "Exact end-to-end steps for local testing, demo routing, and alert verification.",
+    file: "SERVER_SETUP_INSTRUCTIONS.md",
+    chip: "Demo Flow"
+  },
+  {
     id: "customer-app",
     title: "Customer App Guide",
     description: "How to sign in, connect Discord or Telegram, provision servers, and use the workspace.",

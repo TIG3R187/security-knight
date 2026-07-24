@@ -1,6 +1,8 @@
 # Getting Started With Security Knight
 
-Security Knight helps you watch real server activity without living inside raw logs all day.
+Security Knight is a security operations SaaS for small teams and server operators. It turns raw server logs into readable threat stories and routes them to each customer’s private Discord or Telegram channel while building a shared bad‑IP blacklist for higher‑tier protection.
+
+In short: **one lightweight agent per server**, **one workspace per customer**, **alerts that stay private**, and **a global shield that improves as more threats are seen**.
 
 ## What the product does
 

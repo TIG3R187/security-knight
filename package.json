@@ -8,7 +8,8 @@
     "dev:manager": "node --watch apps/manager/src/server.js",
     "dev:agent": "node apps/agent/src/index.js",
     "check": "node --check apps/agent/src/index.js && node --check apps/agent/src/parsers.js && node --check apps/agent/src/manager-client.js && node --check apps/agent/src/blacklist-sync.js && node --check apps/agent/src/sensors/authlog.js && node --check apps/agent/src/sensors/fail2ban.js && node --check apps/agent/src/sensors/nginx.js && node --check apps/agent/src/sensors/syslog.js && node --check apps/agent/src/sensors/registry.js && node --check apps/agent/src/sensors/runtime.js && node --check apps/manager/src/server.js && node --check apps/manager/src/security-service.js && node --check apps/manager/src/storage.js && node --check apps/manager/src/gemini-service.js && node --check apps/manager/src/bot.js && node --check apps/manager/src/plans.js && node --check apps/manager/src/notifiers/presentation.js && node --check apps/manager/src/notifiers/notification-dispatcher.js && node --check apps/manager/src/notifiers/telegram.js && node --check apps/dashboard/app.js && node --check apps/portal/app.js",
-    "test": "node test/run.js"
+    "test": "node test/run.js",
+    "lint": "eslint \"apps/**/*.js\" \"test/**/*.js\""
   },
   "dependencies": {
     "@google/genai": "latest",
@@ -17,5 +18,8 @@
     "dotenv": "latest",
     "express": "latest",
     "tail": "latest"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0"
   }
 }

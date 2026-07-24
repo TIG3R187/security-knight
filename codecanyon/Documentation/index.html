@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security Knight — Documentation</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+        line-height: 1.55;
+        background: #f6f7fb;
+        color: #0f172a;
+      }
+      body {
+        margin: 0;
+        padding: 32px 18px 60px;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 28px 32px 40px;
+        box-shadow: 0 22px 50px rgba(15, 23, 42, 0.08);
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 2rem;
+      }
+      h2 {
+        margin: 28px 0 10px;
+        font-size: 1.3rem;
+      }
+      h3 {
+        margin: 18px 0 8px;
+        font-size: 1.05rem;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      ul, ol {
+        padding-left: 20px;
+      }
+      code, pre {
+        font-family: "Cascadia Code", Consolas, monospace;
+      }
+      pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 14px 16px;
+        border-radius: 12px;
+        overflow-x: auto;
+      }
+      .note {
+        padding: 12px 14px;
+        background: #f1f5f9;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Security Knight Documentation</h1>
+      <p>
+        Security Knight is a security operations SaaS that turns server logs into readable threat
+        stories and routes alerts to private Discord or Telegram destinations. It includes a shared
+        bad-IP blacklist for higher-tier protection.
+      </p>
+
+      <h2>1) Supabase Database Setup</h2>
+      <p>Run the provided SQL schema inside your Supabase SQL editor:</p>
+      <pre>supabase/schema.sql</pre>
+      <p class="note">
+        For production, configure Row Level Security (RLS) policies. For local demos, you can disable
+        RLS on the demo tables.
+      </p>
+
+      <h2>2) Manager Environment Variables</h2>
+      <p>Copy <code>.env.example</code> to <code>.env</code> and fill in values:</p>
+      <pre>SUPABASE_URL=...
+SUPABASE_SERVICE_ROLE_KEY=...
+DISCORD_BOT_TOKEN=...
+TELEGRAM_BOT_TOKEN=...
+MANAGER_ADMIN_KEY=...</pre>
+
+      <h2>3) Install the Agent on a Linux Server</h2>
+      <p>On each server, install the agent and point it at your manager:</p>
+      <pre>MANAGER_URL=https://your-manager.example.com
+AGENT_API_KEY=sk_live_...
+ENABLED_SENSORS=nginx,fail2ban
+NGINX_LOG_PATH=/var/log/nginx/access.log
+FAIL2BAN_LOG_PATH=/var/log/fail2ban.log</pre>
+
+      <h2>4) Discord + Telegram Routing</h2>
+      <div class="grid">
+        <div>
+          <h3>Discord</h3>
+          <ol>
+            <li>Add the bot to the customer’s server.</li>
+            <li>Create a private channel per customer.</li>
+            <li>Save the channel ID in the customer app.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Telegram</h3>
+          <ol>
+            <li>Send a message to the bot.</li>
+            <li>Open <code>/getUpdates</code> and copy the numeric chat ID.</li>
+            <li>Save the chat ID in the customer app.</li>
+          </ol>
+        </div>
+      </div>
+
+      <h2>5) Local Demo (No VPS Required)</h2>
+      <p>Run the agent locally and append test log lines:</p>
+      <pre>$env:MANAGER_URL="http://127.0.0.1:4000"
+$env:AGENT_API_KEY="sk_live_..."
+$env:ENABLED_SENSORS="nginx,fail2ban"
+$env:NGINX_LOG_PATH=".\tmp\nginx.log"
+$env:FAIL2BAN_LOG_PATH=".\tmp\fail2ban.log"
+node apps/agent/src/agent.js</pre>
+
+      <h2>6) Code Quality Notes</h2>
+      <p>
+        The project uses ES Modules, which run in strict mode by default. A basic ESLint
+        configuration is included so you can lint the codebase before shipping.
+      </p>
+      <pre>npm run lint</pre>
+
+      <h2>Support</h2>
+      <p>Include your support email and response window here.</p>
+    </div>
+  </body>
+</html>
