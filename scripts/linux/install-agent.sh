@@ -1,173 +1,98 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
-
-usage() {
-  cat <<'EOF'
-Usage:
-  bash scripts/linux/install-agent.sh \
-    --manager-url https://manager.example.com \
-    --api-key sk-live-server-001 \
-    [--sensors nginx,fail2ban,authlog,syslog] \
-    [--service-name security-knight-agent] \
-    [--repo-dir /opt/security-knight]
-
-This script assumes you are running it from a checked-out Security Knight repo on Linux.
-It writes or updates the repo root .env file, installs a hardened systemd unit,
-and runs the agent as a dedicated service user that can read common log groups.
-EOF
-}
-
-require_root() {
-  if [[ "${EUID}" -ne 0 ]]; then
-    echo "Run this installer as root so it can write the systemd service and read protected logs." >&2
-    exit 1
-  fi
-}
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-SERVICE_NAME="security-knight-agent"
-SERVICE_USER="security-knight"
-MANAGER_URL=""
-API_KEY=""
+# Downloads only the agent package into a root-owned installation. No manager secrets are copied.
+MANAGER_URL=""; API_KEY=""; KEY_FILE=""; REF="main"
 SENSORS="nginx,fail2ban,authlog,syslog"
-
-ensure_service_user() {
-  if ! id -u "${SERVICE_USER}" >/dev/null 2>&1; then
-    useradd --system --create-home --home-dir /var/lib/security-knight --shell /usr/sbin/nologin "${SERVICE_USER}"
-  fi
-
-  for group_name in adm systemd-journal; do
-    if getent group "${group_name}" >/dev/null 2>&1; then
-      usermod -aG "${group_name}" "${SERVICE_USER}"
-    fi
-  done
-}
-
+INSTALL_DIR="/opt/security-knight-agent"
+usage() { echo 'Usage: sudo bash install-agent.sh --manager-url https://knight.example.com --key-file /root/knight-agent.key [--api-key KEY] [--ref COMMIT] [--sensors nginx,fail2ban,authlog,syslog]'; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --manager-url)
-      MANAGER_URL="$2"
-      shift 2
-      ;;
-    --api-key)
-      API_KEY="$2"
-      shift 2
-      ;;
-    --sensors)
-      SENSORS="$2"
-      shift 2
-      ;;
-    --service-name)
-      SERVICE_NAME="$2"
-      shift 2
-      ;;
-    --repo-dir)
-      REPO_DIR="$2"
-      shift 2
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown argument: $1" >&2
-      usage
-      exit 1
-      ;;
+    --manager-url|--api-key|--key-file|--ref|--sensors)
+      [[ $# -ge 2 ]] || { usage; exit 1; }
+      case "$1" in
+        --manager-url) MANAGER_URL="$2";; --api-key) API_KEY="$2";; --key-file) KEY_FILE="$2";;
+        --ref) REF="$2";; --sensors) SENSORS="$2";;
+      esac; shift 2;;
+    --help|-h) usage; exit 0;;
+    *) usage; exit 1;;
   esac
 done
-
-if [[ -z "${MANAGER_URL}" || -z "${API_KEY}" ]]; then
-  usage
-  exit 1
+[[ "${EUID}" -eq 0 ]] || { echo 'Run as root to install the dedicated service.' >&2; exit 1; }
+for command_name in node npm curl tar systemctl useradd; do
+  command -v "${command_name}" >/dev/null || { echo "Missing prerequisite: ${command_name}" >&2; exit 1; }
+done
+node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major!==24||minor<13)process.exit(1)' || { echo 'Install Node.js 24 LTS (24.13+) first.' >&2; exit 1; }
+if [[ -n "${KEY_FILE}" ]]; then API_KEY="$(head -n 1 "${KEY_FILE}" | tr -d '\r\n')"; fi
+[[ "${API_KEY}" =~ ^sk_agent_[a-f0-9]{64}$ ]] || { echo 'Provide a valid key from your manager with --key-file or --api-key.' >&2; exit 1; }
+[[ "${REF}" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid source ref.' >&2; exit 1; }
+[[ "${SENSORS}" =~ ^(nginx|fail2ban|authlog|syslog)(,(nginx|fail2ban|authlog|syslog))*$ ]] || { echo 'Invalid sensors.' >&2; exit 1; }
+node --input-type=module -e 'const u=new URL(process.argv[1]); if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||!(u.protocol==="https:"||(u.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname))))process.exit(1)' "${MANAGER_URL}" || { echo 'Use an HTTPS manager origin (HTTP allowed only for loopback).' >&2; exit 1; }
+NODE_BIN="$(command -v node)"
+WORK_DIR="$(mktemp -d /var/tmp/security-knight-install.XXXXXXXX)"
+trap 'rm -rf -- "${WORK_DIR}"' EXIT
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_AGENT="${SCRIPT_DIR}/../../apps/agent"
+mkdir -p "${INSTALL_DIR}"
+if [[ -f "${SOURCE_AGENT}/package-lock.json" ]]; then
+  cp -R "${SOURCE_AGENT}/src" "${SOURCE_AGENT}/package.json" "${SOURCE_AGENT}/package-lock.json" "${INSTALL_DIR}/"
+else
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 "https://github.com/TIG3R187/security-knight/archive/${REF}.tar.gz" -o "${WORK_DIR}/source.tar.gz"
+  tar -xzf "${WORK_DIR}/source.tar.gz" --wildcards --strip-components=3 -C "${INSTALL_DIR}" '*/apps/agent/*'
 fi
-
-require_root
-
-cd "${REPO_DIR}"
-
-if [[ ! -f "package.json" ]]; then
-  echo "Could not find package.json in ${REPO_DIR}. Run this from the Security Knight repo checkout." >&2
-  exit 1
-fi
-
-if ! command -v npm >/dev/null 2>&1; then
-  echo "npm is required before running this installer." >&2
-  exit 1
-fi
-
-if ! command -v node >/dev/null 2>&1; then
-  echo "node is required before running this installer." >&2
-  exit 1
-fi
-
-ensure_service_user
-
-touch .env
-
-upsert_env() {
-  local key="$1"
-  local value="$2"
-
-  if grep -q "^${key}=" .env; then
-    sed -i "s|^${key}=.*|${key}=${value}|" .env
-  else
-    printf '%s=%s\n' "${key}" "${value}" >> .env
-  fi
-}
-
-upsert_env "MANAGER_URL" "${MANAGER_URL}"
-upsert_env "AGENT_API_KEY" "${API_KEY}"
-upsert_env "ENABLED_SENSORS" "${SENSORS}"
-upsert_env "NGINX_LOG_PATH" "/var/log/nginx/access.log"
-upsert_env "FAIL2BAN_LOG_PATH" "/var/log/fail2ban.log"
-upsert_env "AUTH_LOG_PATH" "/var/log/auth.log"
-upsert_env "SYSLOG_PATH" "/var/log/syslog"
-upsert_env "GLOBAL_BLACKLIST_POLL_INTERVAL_MS" "60000"
-upsert_env "GLOBAL_BLACKLIST_SYNC_LIMIT" "100"
-upsert_env "AGENT_USER_AGENT" "SecurityKnightAgent/0.1"
-
-npm install --omit=dev
-chown -R "${SERVICE_USER}:${SERVICE_USER}" "${REPO_DIR}"
-
-cat >/etc/systemd/system/${SERVICE_NAME}.service <<EOF
+cd "${INSTALL_DIR}"
+npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+if ! id security-knight >/dev/null 2>&1; then useradd --system --home-dir /var/lib/security-knight --shell /usr/sbin/nologin security-knight; fi
+for group_name in adm systemd-journal; do
+  if getent group "${group_name}" >/dev/null; then usermod -aG "${group_name}" security-knight; fi
+done
+mkdir -p /var/lib/security-knight
+chown security-knight:security-knight /var/lib/security-knight
+chmod 700 /var/lib/security-knight
+umask 077
+ENV_FILE=/etc/security-knight-agent.env
+if [[ -f "${ENV_FILE}" ]]; then cp "${ENV_FILE}" "${ENV_FILE}.previous"; fi
+AUTH_PATH=/var/log/auth.log
+SYSLOG_PATH=/var/log/syslog
+if [[ ! -f "${AUTH_PATH}" && -f /var/log/secure ]]; then AUTH_PATH=/var/log/secure; fi
+if [[ ! -f "${SYSLOG_PATH}" && -f /var/log/messages ]]; then SYSLOG_PATH=/var/log/messages; fi
+cat >"${ENV_FILE}" <<EOF
+MANAGER_URL=${MANAGER_URL}
+AGENT_API_KEY=${API_KEY}
+AGENT_QUEUE_PATH=/var/lib/security-knight/agent-spool.sqlite
+ENABLED_SENSORS=${SENSORS}
+NGINX_LOG_PATH=/var/log/nginx/access.log
+FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
+AUTH_LOG_PATH=${AUTH_PATH}
+SYSLOG_PATH=${SYSLOG_PATH}
+EOF
+cat >/etc/systemd/system/security-knight-agent.service <<EOF
 [Unit]
-Description=Security Knight Agent
+Description=Security Knight log monitoring agent
 After=network-online.target
 Wants=network-online.target
-
 [Service]
 Type=simple
-User=${SERVICE_USER}
-Group=${SERVICE_USER}
-WorkingDirectory=${REPO_DIR}
-ExecStart=/usr/bin/env node apps/agent/src/index.js
-Restart=always
+User=security-knight
+Group=security-knight
+WorkingDirectory=${INSTALL_DIR}
+EnvironmentFile=${ENV_FILE}
+ExecStart=${NODE_BIN} src/index.js
+Restart=on-failure
 RestartSec=5
-Environment=NODE_ENV=production
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
-ProtectSystem=full
-ReadWritePaths=${REPO_DIR}
+ProtectSystem=strict
+ReadWritePaths=/var/lib/security-knight
 CapabilityBoundingSet=
 LockPersonality=true
-
+UMask=0077
 [Install]
 WantedBy=multi-user.target
 EOF
-
+chmod 644 /etc/systemd/system/security-knight-agent.service
 systemctl daemon-reload
-systemctl enable --now "${SERVICE_NAME}"
-systemctl status "${SERVICE_NAME}" --no-pager
-
-echo
-echo "Agent installed."
-echo "Repo: ${REPO_DIR}"
-echo "Service: ${SERVICE_NAME}"
-echo "Service user: ${SERVICE_USER}"
-echo "Manager URL: ${MANAGER_URL}"
-echo "Sensors: ${SENSORS}"
-echo "Outbound safety: the agent tails local logs and only sends HTTPS requests to the manager."
+systemctl enable security-knight-agent
+systemctl restart security-knight-agent
+echo 'Agent installed. Read sensor health in your dashboard; inspect local service logs with journalctl -u security-knight-agent.'
+echo 'Configure alternate log paths in /etc/security-knight-agent.env and restart the service. No firewall rules were changed.'

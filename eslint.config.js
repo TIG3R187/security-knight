@@ -1,6 +1,6 @@
 export default [
   {
-    files: ["**/*.js"],
+    files: ["**/*.js", "**/*.mjs"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -18,13 +18,17 @@ export default [
         setTimeout: "readonly",
         clearTimeout: "readonly",
         setInterval: "readonly",
-        clearInterval: "readonly"
+        clearInterval: "readonly",
+        URL: "readonly",
+        URLSearchParams: "readonly",
+        Response: "readonly",
+        AbortSignal: "readonly"
       }
     },
     rules: {
       semi: ["error", "always"],
-      "no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
-      "no-undef": "off"
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "no-undef": "error"
     }
   }
 ];

@@ -1,180 +1,54 @@
-# Deployment Notes
+# Deploy your manager and demo
 
-## Platform Recommendation
+## Private manager
 
-### Recommended for the current product
+The real manager is an always-on Node.js 24 LTS service with a writable local data directory. It does not run on GitHub Pages. Use one manager process per SQLite file; multi-process delivery workers and multi-node deployments are not supported.
 
-Use an always-on host for the manager:
+For local use, follow [Getting started](GETTING_STARTED.md). `npm run setup` generates `.env`; startup refuses a missing or short operator key. The default binds `127.0.0.1:4000`.
 
-- Railway
-- Render
-- Fly.io
-- a small Linux VPS
+For a Linux VPS:
 
-Security Knight's manager keeps a Discord bot connection open and serves webhook traffic, portal routes, dashboard routes, and API traffic. That fits a long-running Node service better than a request-only frontend host.
+1. Use a current patched Node 24 LTS release and `npm ci --omit=dev --ignore-scripts`.
+2. Set `MANAGER_BASE_URL=https://knight.example.com`, a unique operator key, and an absolute `DATABASE_PATH` on persistent disk.
+3. Run `npm start` with a service manager under a dedicated account that owns only its data directory.
+4. Proxy HTTPS traffic to `127.0.0.1:4000`. Preserve the public Host and forwarded protocol. Set `TRUST_PROXY_HOPS=1` only if exactly one trusted reverse proxy is in front of the app; do not expose the upstream directly.
+5. Configure Discord/Telegram locally and test. Back up the SQLite file regularly with the [backup command](UPGRADING.md).
 
-### Not recommended for the current manager
+Example Caddy configuration:
 
-Do not use Vercel for the current manager process.
-
-Vercel is fine later for a separate marketing frontend or a split frontend app, but the current manager is not just a static site or short-lived API route. It behaves like a long-running backend service.
-
-## What Goes Where
-
-### Railway hosts the manager
-
-Deploy the **manager service** to Railway.
-
-That single Railway service includes:
-
-- the Express API
-- the public site at `/`
-- the customer app at `/app/`
-- the operator dashboard at `/ops/`
-- Lemon Squeezy webhook handling
-- Discord and Telegram delivery
-- the shared blacklist API
-
-### Customer servers run the agent
-
-Do **not** deploy the agent to Railway.
-
-The agent belongs on each monitored Linux VPS because it needs local access to:
-
-- `/var/log/nginx/access.log`
-- `/var/log/fail2ban.log`
-- `/var/log/auth.log`
-- `/var/log/syslog`
-
-### Supabase stays external
-
-Supabase remains your managed database. Railway does not replace it in this setup.
-
-## Railway
-
-Use one Railway service for the repo root.
-
-Railway should run:
-
-```text
-npm start
+```caddyfile
+knight.example.com {
+  reverse_proxy 127.0.0.1:4000
+}
 ```
 
-The app already respects Railway's injected `PORT`.
+`MANAGER_BASE_URL` must match the origin opened in your browser: scheme, hostname, and port. Session cookies are secure on HTTPS and state-changing cookie-authenticated requests must have that origin. Administrative API clients can use `x-manager-admin-key` instead. Do not publish the key in a frontend.
 
-Recommended Railway healthcheck:
+### Docker
 
-```text
-/healthz
+```sh
+npm run setup
+docker compose up --build -d
 ```
 
-Recommended public URL shape:
+Compose publishes loopback port 4000, runs as the image’s non-root Node user, and stores data in the `knight-data` volume. Put your HTTPS proxy on the host and set the public origin accordingly. The agent runs separately on each monitored host. Do not delete the volume during upgrades. A Docker build and a real Linux deployment need verification on your target machine.
 
-```text
-https://security-knight-production.up.railway.app
+## GitHub Pages demo
+
+The public demo is a separate buildless site in `apps/demo/`. It uses illustrative, browser-memory data. It has no manager endpoints, credential collection, external database, or live messaging calls.
+
+```sh
+npm run demo        # local preview: http://127.0.0.1:4173
+npm run demo:build  # publishes only static files to dist/
 ```
 
-Or use your own custom domains and set:
+To publish from your GitHub repository:
 
-```env
-MANAGER_BASE_URL=https://app.your-domain.com
-PUBLIC_SITE_URL=https://your-domain.com
-```
+1. Push this source and `.github/workflows/pages.yml` to `main`.
+2. In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**.
+3. Run **Actions → GitHub Pages demo → Run workflow**, or push a demo change to `main`.
+4. The deploy job reports the actual URL. For the original repository the expected project URL is `https://tig3r187.github.io/security-knight/`. Forks get their own owner/repository URL.
 
-If `MANAGER_BASE_URL` is not set, the manager can fall back to `RAILWAY_PUBLIC_DOMAIN`.
+The workflow uploads only `dist/`, built by an allowlisted copy of `apps/demo/` and the public logo. Runtime files and `.env` are not included. Relative assets work under a repository subpath. The Pages workflow needs no bot or database secrets.
 
-## Manager
-
-The manager should run on a publicly reachable Linux host behind HTTPS.
-
-Recommended production shape:
-
-1. Linux VPS or VM
-2. Node 20+
-3. `pm2` or `systemd`
-4. Reverse proxy such as Nginx or Caddy
-5. Supabase configured
-6. Discord and/or Telegram credentials configured
-
-The operator dashboard is served directly by the manager at:
-
-```text
-https://manager.example.com/ops/
-```
-
-Required manager env:
-
-```env
-PORT=4000
-MANAGER_BASE_URL=https://app.your-domain.com
-PUBLIC_SITE_URL=https://your-domain.com
-MANAGER_ADMIN_KEY=change-me
-PARTNER_API_KEYS=
-SUPABASE_URL=...
-SUPABASE_SERVICE_ROLE_KEY=...
-GEMINI_API_KEY=...
-DISCORD_BOT_TOKEN=...
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_BOT_USERNAME=your_bot_username
-LEMON_SQUEEZY_API_KEY=...
-LEMON_SQUEEZY_STORE_ID=...
-LEMON_SQUEEZY_KNIGHT_VARIANT_ID=...
-LEMON_SQUEEZY_GUARDIAN_VARIANT_ID=...
-LEMON_SQUEEZY_WEBHOOK_SECRET=...
-GLOBAL_THREAT_MIN_DISTINCT_CLIENTS=5
-GLOBAL_THREAT_WINDOW_HOURS=24
-```
-
-`PARTNER_API_KEYS` is optional. Leave it empty unless you later expose the shared blacklist to outside partners.
-
-## Railway Setup Order
-
-1. Push this repo to GitHub.
-2. Create a new Railway project from that repo.
-3. Set the service start command to `npm start` if Railway does not detect it automatically.
-4. Add the env vars listed above.
-5. Deploy once.
-6. Open `/healthz` on the Railway URL and confirm the manager is live.
-7. Point your Lemon Squeezy webhook to:
-
-```text
-https://your-domain.com/api/v1/webhooks/lemonsqueezy
-```
-
-8. Re-run `supabase/schema.sql` against Supabase.
-9. Test `/`, `/app/`, and `/ops/`.
-
-## Agent
-
-The agent runs on each monitored Linux server and polls the manager for protection updates.
-
-You can install it from the repo checkout with:
-
-```bash
-sudo bash scripts/linux/install-agent.sh \
-  --manager-url https://manager.example.com \
-  --api-key sk-live-server-001 \
-  --sensors nginx,fail2ban,authlog,syslog
-```
-
-## Local Firewall Hooks
-
-The agent can invoke a local block helper after it fetches new protection entries.
-
-Examples:
-
-```env
-LOCAL_BLOCK_SCRIPT=/opt/security-knight/scripts/linux/block-ip-ufw.sh
-```
-
-or
-
-```env
-LOCAL_BLOCK_SCRIPT=/opt/security-knight/scripts/linux/block-ip-ipset.sh
-```
-
-## Protection Feed Behavior
-
-- `squire`: the agent receives no protection entries
-- `knight`: the agent receives IPs seen inside its own `account_code`
-- `guardian`: the agent receives both local-account IPs and shared global blacklist IPs
+Official reference: [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

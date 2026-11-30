@@ -1,151 +1,58 @@
-# Install Security Knight On Your Server
+# Install the Linux agent
 
-This guide is for customers who want to connect a Linux server to their Security Knight workspace safely.
+The manager can run on several platforms. This installer targets Linux with systemd, Node.js 24 LTS (24.13+), npm, curl, tar, and common user-management commands. Install Node system-wide so the service user can execute it; a Node binary under a private home directory will conflict with service hardening.
 
-## Before you start
+## Provision privately
 
-Make sure you already have:
+In your manager’s **Servers** panel, add a server. The key is shown once. Each host gets a unique key; only its SHA-256 hash is stored by the manager.
 
-- a Security Knight workspace
-- your account access key
-- at least one provisioned server key in the customer app
-- a Linux server where you can read the relevant log files
+On the monitored host, save the key on a single line in a root-owned file, for example `/root/knight-agent.key`, with mode `0600`. Use a private editor; avoid putting the key in shell history.
 
-## What the agent needs
+Download and inspect the installer before executing it:
 
-The agent is a local log reader plus an outbound reporting service.
-
-It needs:
-
-- read access to the log files you enable
-- outbound network access to your Security Knight manager URL
-- a valid server key created inside your workspace
-
-It does **not** need:
-
-- inbound access from the internet
-- access to your database credentials
-- permission to log in to other machines
-
-## Supported sensors
-
-- `nginx`
-- `fail2ban`
-- `authlog`
-- `syslog`
-
-Default sensors:
-
-```env
-ENABLED_SENSORS=nginx,fail2ban
+```sh
+curl -fsSLO https://raw.githubusercontent.com/TIG3R187/security-knight/main/scripts/linux/install-agent.sh
+less install-agent.sh
+sudo bash install-agent.sh \
+  --manager-url https://knight.example.com \
+  --key-file /root/knight-agent.key
 ```
 
-Full sensor set:
+When run outside a checkout, the installer downloads the source archive from this repository and extracts only the agent package. For a repeatable production install, use a reviewed commit with `--ref COMMIT_SHA`, and download the installer from that same ref. Inside a checkout it uses that checkout’s agent. It never copies the manager’s `.env` or dependencies.
 
-```env
-ENABLED_SENSORS=nginx,fail2ban,authlog,syslog
+The installer creates:
+
+| Path | Purpose |
+| --- | --- |
+| `/opt/security-knight-agent` | Root-owned agent code and locked production dependencies |
+| `/etc/security-knight-agent.env` | Root-readable credentials and log paths |
+| `/var/lib/security-knight` | Service-user-owned persistent retry spool |
+| `/etc/systemd/system/security-knight-agent.service` | Dedicated, unprivileged service |
+
+The service joins common log-reading groups (`adm`, `systemd-journal`) where available. It has no firewall capability. Missing files appear as unavailable and are checked again every 30 seconds.
+
+## Configure sensors and verify
+
+Default paths are Nginx `/var/log/nginx/access.log`, Fail2Ban `/var/log/fail2ban.log`, SSH `/var/log/auth.log`, and `/var/log/syslog`. Edit `/etc/security-knight-agent.env` to match your host. For example, some distributions use `/var/log/secure` or `/var/log/messages`. Journald-only systems need supported text log exports; native journal streaming is not implemented.
+
+```sh
+sudo systemctl restart security-knight-agent
+sudo systemctl status security-knight-agent --no-pager
+sudo journalctl -u security-knight-agent -n 50 --no-pager
 ```
 
-## Step 1: Link your destinations first
+Check dashboard connectivity and each sensor. In a checkout, `npm run test:alert` submits a labelled test event using `AGENT_API_KEY` and `MANAGER_URL` from that checkout’s `.env`. It does not require a real attack. Failed delivery remains in the local spool; the manager must be reachable over HTTPS for remote agents.
 
-Before installing the agent, open the customer app and save:
+## Updates and key rotation
 
-- your Discord channel ID
-- your Telegram chat ID if your plan includes Telegram
+Re-run the reviewed installer to update code. It preserves the spool and saves the previous environment file as `/etc/security-knight-agent.env.previous`; protect or remove that previous secret file once verified. In the dashboard, **Rotate key** revokes the old key immediately. Update `AGENT_API_KEY` in the host’s environment file and restart the agent. Disable/re-enable a host without deleting its history using the dashboard.
 
-That way your first alert already knows where to go.
+## Uninstall
 
-## Step 2: Provision a server key
-
-Inside the customer app:
-
-1. Open the `Servers` section.
-2. Add your server name.
-3. Copy the new install key shown for that server.
-
-Every server should use its own key.
-
-## Step 3: Place the Security Knight repo on the server
-
-The current installer expects the Security Knight repo to already exist on the Linux machine.
-
-That means your current install flow is:
-
-1. place or clone the repo on the server
-2. run the generated install command from inside that repo
-
-## Step 4: Run the installer
-
-Example:
-
-```bash
-sudo bash scripts/linux/install-agent.sh \
-  --manager-url https://your-manager-domain.example \
-  --api-key sk_live_your_server_key \
-  --sensors nginx,fail2ban,authlog,syslog
-```
-
-The installer creates a dedicated `security-knight` service user, applies basic service hardening, and starts the agent as a systemd service.
-
-## Step 5: Confirm your log paths
-
-If your server uses the default paths, these are the common values:
-
-```env
-NGINX_LOG_PATH=/var/log/nginx/access.log
-FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
-AUTH_LOG_PATH=/var/log/auth.log
-SYSLOG_PATH=/var/log/syslog
-```
-
-If your distro or stack uses different paths, update them before starting the service.
-
-## Step 6: Verify the first alert
-
-After install:
-
-1. trigger a known bad request or failed login
-2. open the customer app
-3. confirm the event appears in the incident feed
-4. confirm the alert lands in your saved Discord or Telegram destination
-
-## Safe deployment notes
-
-- Run the agent only on servers you own or administer
-- Give it log access, not broad system privileges
-- Do not point multiple servers at the same server key
-- Only enable automatic local blocking if you intentionally want firewall changes
-
-## Why Fail2Ban should not ban Security Knight
-
-Security Knight does not attack your server.
-
-It does **not**:
-
-- brute-force SSH
-- request your login pages
-- probe Nginx routes to test the site
-
-It only:
-
-- reads existing logs from disk
-- sends outbound reports to the manager
-- polls for protection updates
-
-Because of that, your local Fail2Ban setup should not classify the agent as a malicious bot.
-
-## Uninstall the agent
-
-If you discontinue Security Knight, remove the agent from your server:
-
-```bash
-sudo systemctl stop security-knight-agent
-sudo systemctl disable security-knight-agent
+```sh
+sudo systemctl disable --now security-knight-agent
 sudo rm /etc/systemd/system/security-knight-agent.service
 sudo systemctl daemon-reload
-sudo rm -rf /opt/security-knight
-sudo userdel -r security-knight
 ```
 
-If you installed to a different repo path or service name, replace `/opt/security-knight` and
-`security-knight-agent` accordingly.
+Inspect and remove `/opt/security-knight-agent`, `/etc/security-knight-agent.env` and its `.previous` copy when no longer needed. Keep or remove `/var/lib/security-knight` deliberately: it contains the spool and rejected reports. Delete the server in the manager separately to remove its retained incidents. If you opted into firewall reconciliation, remove that dedicated table using the [protection guide](PROTECTION.md).

@@ -1,42 +1,29 @@
-# Discord Setup
+# Connect your Discord channel
 
-Use one private Discord destination per Security Knight workspace.
+Security Knight uses an incoming channel webhook. You do not need a Discord developer application, gateway connection, bot token, or privileged intents.
 
-## Production rule
+1. In a server you administer, create a private channel for alerts.
+2. Open **Edit Channel → Integrations → Webhooks**. You need permission to manage webhooks.
+3. Create a webhook named **Security Knight** and copy its URL. You can upload the repository’s helmet logo as the webhook avatar.
+4. Put the URL in the manager’s local `.env`:
 
-Do **not** send multiple customers into one shared channel.
+```dotenv
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/ID/PRIVATE_TOKEN
+```
 
-The recommended production model is:
+5. Restart the manager (`npm start`, or `docker compose up -d --force-recreate` for Compose).
+6. Sign into your private dashboard, open **Integrations**, and click **Test Discord**. Confirm the message arrives in the intended channel.
 
-1. the customer invites the Security Knight bot into **their own Discord server**
-2. the customer creates one private alert channel, such as `#security-alerts`
-3. only that customer's team can view that channel
-4. the customer copies that channel ID into the Security Knight customer app
+The manager deliberately waits for Discord to confirm the send and disables mentions. Untrusted log content cannot ping `@everyone` through this integration. It does not add global-block buttons to channel messages; protection review belongs in your authenticated dashboard.
 
-If you host the Discord server yourself, create one locked channel per customer and restrict access carefully. A customer-owned server is cleaner.
+## If the test fails
 
-## What happens after you save the channel
+- Check that the URL points to `https://discord.com/api/webhooks/...`, without an old copied query or a trailing slash.
+- Confirm the webhook still exists and targets the right channel. Create a replacement if it was deleted or leaked.
+- Check outbound HTTPS connectivity. Never put a webhook secret in a browser URL, screenshot, or issue report.
+- Restart after editing `.env`; configuration is read at startup.
+- Incidents remain in SQLite if delivery fails. After fixing credentials, click **Retry failed deliveries**. Pending jobs retry automatically with backoff, up to eight failed attempts.
 
-The channel ID is stored on the workspace.
+A provider acknowledgement followed by a process crash before the local checkpoint can produce a duplicate notification. Delivery is at least once across that crash boundary.
 
-That means:
-
-- all servers inside the same workspace use that destination
-- other workspaces do not use it
-- if two customers save the same channel ID, their alerts will mix
-
-## How to get the Discord channel ID
-
-1. Turn on Discord Developer Mode.
-2. Open the customer's Discord server.
-3. Right-click the private alert channel.
-4. Click `Copy Channel ID`.
-5. Paste that value into the Security Knight customer app.
-
-## Good production checklist
-
-1. Create a private channel for alerts.
-2. Confirm the Security Knight bot can view and send messages there.
-3. Confirm only the customer's team can see the channel.
-4. Save that channel ID in the customer app.
-5. Trigger one test event and confirm the alert appears only in that channel.
+Official reference: [Discord Execute Webhook](https://discord.com/developers/docs/resources/webhook#execute-webhook).

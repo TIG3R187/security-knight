@@ -1,84 +1,26 @@
-# Getting Started With Security Knight
+# Start your watch
 
-Security Knight is a security operations SaaS for small teams and server operators. It turns raw server logs into readable threat stories and routes them to each customer’s private Discord or Telegram channel while building a shared bad‑IP blacklist for higher‑tier protection.
+Use Node.js 24 LTS (24.13 or later in the 24 release line). A current patched release is recommended. You do not need Supabase, a paid plan, or an AI key.
 
-In short: **one lightweight agent per server**, **one workspace per customer**, **alerts that stay private**, and **a global shield that improves as more threats are seen**.
+```sh
+git clone https://github.com/TIG3R187/security-knight.git
+cd security-knight
+npm ci
+npm run setup
+npm start
+```
 
-## What the product does
+Open http://localhost:4000. Setup creates `.env` with a random `MANAGER_ADMIN_KEY`. Open that file locally and use the key to sign in. It belongs to this manager; there is no email account or subscription checkout. Sessions expire after eight hours and are invalidated by a manager restart. Changing the key and restarting revokes access.
 
-- Reads supported server logs from your Linux machine
-- Turns threat activity into alerts your team can understand
-- Sends those alerts to your own Discord or Telegram destination
-- Shows your incidents, server status, and threat radar inside the customer app
+1. Open **Servers**, add a host, and store its one-time key in your password manager.
+2. Connect [Discord](DISCORD.md) or [Telegram](TELEGRAM.md), restart, and test delivery from **Integrations**.
+3. [Install the agent](INSTALLATION.md) on the Linux machine that owns the log files. Configure an HTTPS manager origin for remote agents.
+4. Inspect sensor health. A heartbeat means connectivity; a sensor marked `watching` means its log file is available. Missing sensors do not become silently healthy.
+5. To test without an attack, set the provisioned key as `AGENT_API_KEY` and your origin as `MANAGER_URL` in your local `.env`, then run `npm run test:alert`. This creates a clearly labelled sample syslog incident. It does not fill a disk or probe SSH.
+6. Open **Overview** to inspect evidence, acknowledge or resolve the incident. Real notifications are processed by the background worker.
 
-## Choose the plan that fits your team
+Repeated events are grouped into five-minute windows. The incident count and retained-event count are independent of the number of rows currently displayed. Notification muting keeps incidents in storage. Protections remain recommendations until approved; the regular agent does not apply firewall rules.
 
-- `Squire`
-  - 1 server
-  - Discord delivery
-  - raw alert delivery
+The public [interactive demo](https://tig3r187.github.io/security-knight/) uses sample data only. `npm run demo` previews it locally without starting the manager.
 
-- `Knight`
-  - up to 5 servers
-  - Discord and Telegram
-  - AI security stories
-  - account-level protection feed
-
-- `Guardian`
-  - up to 20 servers
-  - Discord and Telegram
-  - AI security stories
-  - shared global blacklist protection
-
-## What happens after signup
-
-1. Choose your plan from the public site.
-2. Open the customer app.
-3. Create your workspace if you are starting on `Squire`, or complete checkout if you chose a paid plan.
-4. Save your account access key somewhere safe.
-5. Link your Discord channel and, if your plan includes it, your Telegram chat or group.
-6. Provision a server key and install the agent on your Linux server.
-7. Watch incidents appear in your workspace and arrive in your chosen destination.
-
-## Where alerts go
-
-Alerts go to the destination saved on **your account**.
-
-- Discord alerts go to the channel ID you save in the customer app
-- Telegram alerts go to the chat ID you save in the customer app
-
-Security Knight sends the message, but the destination belongs to your team, not to the platform operator.
-
-For production:
-
-- use one private Discord channel per workspace
-- use one private Telegram chat or team group per workspace
-- never point two different customers at the same destination
-
-## What you can see inside the customer app
-
-- plan and billing status
-- linked Discord and Telegram destinations
-- provisioned server keys
-- install instructions for Linux
-- threat radar
-- recent incidents
-- protection feed entries for eligible plans
-
-## How the protection feed works
-
-- `Squire` does not include a protection feed
-- `Knight` receives protection updates based on activity seen inside its own account
-- `Guardian` receives account-level protection plus shared network intelligence when an IP is promoted to the global blacklist
-
-## Safety note
-
-The Security Knight agent does **not** crawl your website or brute-force your SSH service.
-
-It only:
-
-- reads local log files
-- sends outbound reports to the manager
-- polls for protection updates
-
-That means the agent itself should not look like an attacker to your local Fail2Ban setup.
+For backups, disk retention, and upgrades, see [Operations](UPGRADING.md). For remote deployment and GitHub Pages, see [Deployment](DEPLOYMENT.md).

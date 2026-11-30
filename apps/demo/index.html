@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151a"><meta name="description" content="Your servers. Your watch. Open-source Linux security monitoring with local storage, readable incidents, and Discord & Telegram alerts.">
+  <title>Security Knight — Your servers. Your watch.</title>
+  <link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav wrap">
+  <a class="brand" href="#"><img src="assets/logo.png" width="46" height="46" alt=""><span>SECURITY<br>KNIGHT<span class="brand-plus">+</span></span></a>
+  <nav aria-label="Main navigation"><a href="#lab">The watchtower</a><a href="#setup">Get running</a><a class="nav-github" href="https://github.com/TIG3R187/security-knight">View on GitHub <span aria-hidden="true">+</span></a></nav>
+</header>
+<main id="main">
+<section class="hero wrap">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="cross">+</span> OPEN SOURCE. ALWAYS YOURS.</p>
+    <h1>Your servers.<br>Your <em>watch.</em></h1>
+    <p class="hero-description">A little less log noise.<br>A lot more <strong>“I know what’s happening.”</strong></p>
+    <p class="muted hero-detail">Meet your self-hosted Linux security companion. Readable incidents. Alerts where your team already lives. Data that stays with you.</p>
+    <div class="actions"><a class="button primary" href="#lab">Enter the watchtower <span aria-hidden="true">+</span></a><a class="text-link" href="#setup">Set up your own</a></div>
+    <div class="hero-foot"><span>NO CLOUD DATABASE</span><span>NO SUBSCRIPTIONS</span><span>MIT LICENSE</span></div>
+  </div>
+  <div class="hero-visual" aria-label="Illustration of the Security Knight monitoring workflow">
+    <div class="visual-top"><span>KNIGHT.OS / FIELD NOTES</span><span>v1.0</span></div>
+    <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+    <span class="orbit-label label-a">/var/log/auth.log</span><span class="orbit-label label-b">discord.webhook</span><span class="orbit-label label-c">local.sqlite</span>
+    <div class="helmet"><img src="assets/logo.png" alt="Security Knight helmet logo" width="236" height="216"></div>
+    <div class="visual-caption"><span class="pulse" aria-hidden="true"></span><span>SMALL AGENT. CLEAR SIGNAL.</span><span class="visual-corner">[ SK ]</span></div>
+  </div>
+</section>
+<div class="signal-strip"><div class="wrap"><span>READ THE LOGS</span><b>+</b><span>CONNECT THE DOTS</span><b>+</b><span>KEEP YOUR TEAM IN THE LOOP</span><b>+</b><span>OWN THE WHOLE THING</span></div></div>
+<section class="intro wrap" aria-labelledby="intro-title"><p class="eyebrow">BUILT FOR YOUR SIDE OF THE TERMINAL</p><div><h2 id="intro-title">You don’t need a security department.<br>You need a <em>clearer picture.</em></h2><p class="muted">Nginx errors, failed SSH logins, Fail2Ban activity, and host problems—one small agent brings them together. Security Knight groups the repeats, explains what happened, and delivers the signal.</p></div></section>
+<section id="lab" class="lab-section wrap" aria-labelledby="lab-title">
+  <div class="section-head"><div><p class="eyebrow">A HANDS-ON LOOK</p><h2 id="lab-title">Welcome to the watchtower<span class="lime">.</span></h2></div><p class="muted">A working playground, with illustrative data.<br>Nothing here connects to a real server.</p></div>
+  <div class="lab">
+    <aside class="lab-sidebar"><div class="workspace-mark"><img src="assets/logo.png" width="38" height="38" alt=""><div>YOUR HOMELAB<small>SIMULATED WORKSPACE</small></div></div><span class="sidebar-active">◈ Overview</span><a href="#simulation-controls">＋ Generate an event</a><a href="#delivery">◉ Alert preview</a><div class="sidebar-note"><span>LOCAL BY DESIGN</span><p>Your real installation stores events in a SQLite file on your machine.</p><code>./data/</code></div></aside>
+    <div class="lab-main">
+      <div class="lab-toolbar"><div><span class="sample-tag">INTERACTIVE DEMO</span><h3>Your fleet, at a glance.</h3></div><div class="lab-controls"><button id="pause" class="quiet" type="button" aria-pressed="false">Pause feed</button><button id="reset" class="quiet" type="button">Reset</button></div></div>
+      <div class="metrics"><div><span>Sample servers</span><strong>03<small>linux hosts</small></strong></div><div><span>Events received</span><strong id="event-count">0</strong></div><div><span>Open incidents</span><strong id="open-count">0</strong></div><div><span>Delivery</span><strong class="metric-word">PREVIEW<small>no messages sent</small></strong></div></div>
+      <div id="simulation-controls" class="simulation-controls"><span>Try a scenario</span><button data-scenario="ssh" type="button">SSH attempts <kbd>+</kbd></button><button data-scenario="http" type="button">HTTP 500 <kbd>+</kbd></button><button data-scenario="host" type="button">Host pressure <kbd>+</kbd></button></div>
+      <div class="incident-layout"><div class="incident-stream"><div class="panel-label">INCIDENT FEED <span id="feed-state">SIMULATION RUNNING</span></div><div id="incidents"></div><p class="feed-help">Select an incident to inspect its evidence.</p></div><aside class="evidence"><div class="panel-label">UNDER THE HELMET <span>DETAILS</span></div><div id="evidence"></div></aside></div>
+      <p id="demo-status" class="status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+<section class="ownership wrap"><div class="ownership-title"><p class="eyebrow">A SMALL STACK. A STRAIGHT PATH.</p><h2>Less infrastructure. <br><em>More ownership.</em></h2><a class="text-link" href="https://github.com/TIG3R187/security-knight#quick-start">Explore the source <span aria-hidden="true">+</span></a></div><div class="flow"><article><code>01 / COLLECT</code><h3>Your Linux agent</h3><p>Reads supported logs with a dedicated service user. Buffers events locally if the manager is unreachable.</p></article><article><code>02 / UNDERSTAND</code><h3>Your local manager</h3><p>Stores events in SQLite and groups repeated activity into incidents. Built-in explanations work without AI.</p></article><article><code>03 / RESPOND</code><h3>Your next move</h3><p>Acknowledge, resolve, mute, or review protection recommendations. Monitoring comes first; firewall changes are opt-in.</p></article></div></section>
+<section id="delivery" class="delivery wrap"><div class="delivery-copy"><p class="eyebrow">MEET YOUR TEAM WHERE THEY ARE</p><h2>A heads-up. <br>Not a log dump.</h2><p class="muted">Send readable alerts to your own Discord channel or Telegram chat. No Security Knight account. No third-party database. Just your manager and your chosen destination.</p><div class="tabs" role="tablist" aria-label="Notification preview"><button id="discord-tab" role="tab" aria-controls="message-preview" aria-selected="true" data-channel="discord">Discord</button><button id="telegram-tab" role="tab" aria-controls="message-preview" aria-selected="false" data-channel="telegram" tabindex="-1">Telegram</button></div><p class="small muted">Illustrative message preview. Credentials stay in your local .env.</p></div><div id="message-preview" class="message-preview" role="tabpanel" aria-labelledby="discord-tab"></div></section>
+<section id="setup" class="setup wrap"><div class="section-head"><div><p class="eyebrow">FROM CLONE TO FIRST ALERT</p><h2>Take the next watch<span class="lime">.</span></h2></div><p class="muted">A guided setup for your own instance.<br>Start with Node.js 24 LTS and a terminal.</p></div><div class="setup-grid"><div class="setup-nav" role="tablist" aria-label="Setup guide" aria-orientation="vertical"><button id="guide-manager" role="tab" aria-selected="true" aria-controls="setup-content" data-guide="manager"><span>01</span> Start the manager <b>LOCAL FIRST</b></button><button id="guide-discord" role="tab" aria-selected="false" aria-controls="setup-content" data-guide="discord" tabindex="-1"><span>02</span> Connect Discord <b>WEBHOOK</b></button><button id="guide-telegram" role="tab" aria-selected="false" aria-controls="setup-content" data-guide="telegram" tabindex="-1"><span>03</span> Connect Telegram <b>YOUR BOT</b></button><button id="guide-agent" role="tab" aria-selected="false" aria-controls="setup-content" data-guide="agent" tabindex="-1"><span>04</span> Add your first server <b>LINUX AGENT</b></button></div><div id="setup-content" class="setup-content" role="tabpanel" aria-labelledby="guide-manager"></div></div></section>
+<section class="closing wrap"><span class="eyebrow">A FORMER SIDE PROJECT. A NEW OPEN CHAPTER.</span><h2>Good tools deserve<br>another <em>life.</em></h2><div><p class="muted">Security Knight is being rebuilt in the open. Run it, inspect it, break it kindly, and help make server monitoring a little more human.</p><a class="button primary" href="https://github.com/TIG3R187/security-knight">Make it yours on GitHub <span aria-hidden="true">+</span></a></div></section>
+</main>
+<footer class="wrap"><a class="brand" href="#"><img src="assets/logo.png" width="32" height="32" alt=""><span>SECURITY KNIGHT</span></a><p>Made for operators. Open to everyone.</p><div><a href="https://github.com/TIG3R187/security-knight/blob/main/LICENSE">MIT license</a><a href="https://github.com/TIG3R187/security-knight/issues">Issues & ideas</a></div></footer>
+</body></html>

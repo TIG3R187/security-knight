@@ -1,56 +1,15 @@
-function withTrailingSlash(url) {
-  return url.endsWith("/") ? url.slice(0, -1) : url;
+export function validateManagerUrl(value) {
+  const url = new URL(value);
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== "/") { throw new Error("MANAGER_URL must be an HTTP(S) origin"); }
+  if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) { throw new Error("Remote managers require HTTPS"); }
+  return url.origin;
 }
-
-function buildHeaders(apiKey, userAgent) {
-  return {
-    "content-type": "application/json",
-    "x-api-key": apiKey,
-    "user-agent": userAgent || "SecurityKnightAgent/0.1"
-  };
-}
-
-export async function sendThreatReport({ managerUrl, apiKey, report, userAgent }) {
-  const response = await fetch(`${withTrailingSlash(managerUrl)}/api/v1/logs`, {
-    method: "POST",
-    headers: buildHeaders(apiKey, userAgent),
-    body: JSON.stringify(report)
+export async function managerRequest(config, route, body) {
+  const response = await (config.request || fetch)(`${validateManagerUrl(config.managerUrl)}${route}`, {
+    method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(10000),
+    headers: { "content-type": "application/json", "x-api-key": config.apiKey, "user-agent": "SecurityKnightAgent/1.0" },
+    ...(body ? { body: JSON.stringify(body) } : {})
   });
-
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`Threat report failed (${response.status}): ${details}`);
-  }
-
-  return response.json();
-}
-
-export async function fetchGlobalBlacklistUpdates({
-  managerUrl,
-  apiKey,
-  since,
-  limit = 100,
-  userAgent
-}) {
-  const params = new URLSearchParams();
-
-  if (since) {
-    params.set("since", since);
-  }
-
-  params.set("limit", String(limit));
-
-  const response = await fetch(
-    `${withTrailingSlash(managerUrl)}/api/v1/global-blacklist/updates?${params.toString()}`,
-    {
-      headers: buildHeaders(apiKey, userAgent)
-    }
-  );
-
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`Global blacklist sync failed (${response.status}): ${details}`);
-  }
-
+  if (!response.ok) { throw Object.assign(new Error(`Manager rejected request (${response.status})`), { status: response.status }); }
   return response.json();
 }

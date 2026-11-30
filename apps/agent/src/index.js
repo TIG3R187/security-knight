@@ -1,61 +1,37 @@
 import "dotenv/config";
-import { startGlobalBlacklistPolling } from "./blacklist-sync.js";
-import { sendThreatReport } from "./manager-client.js";
+import { managerRequest, validateManagerUrl } from "./manager-client.js";
+import { EventQueue } from "./queue.js";
+import { syncGlobalBlacklistOnce } from "./blacklist-sync.js";
 import { buildSensorRuntimeConfig } from "./sensors/registry.js";
 import { startSensors } from "./sensors/runtime.js";
 
-const config = {
-  managerUrl: process.env.MANAGER_URL || "http://localhost:4000",
-  apiKey: process.env.AGENT_API_KEY || "sk-dev-key",
-  cursorFile:
-    process.env.GLOBAL_BLACKLIST_CURSOR_FILE || ".security-knight-global-blacklist.json",
-  intervalMs: Number.parseInt(process.env.GLOBAL_BLACKLIST_POLL_INTERVAL_MS || "60000", 10),
-  localBlockScript: process.env.LOCAL_BLOCK_SCRIPT || "",
-  syncLimit: Number.parseInt(process.env.GLOBAL_BLACKLIST_SYNC_LIMIT || "100", 10),
-  userAgent: process.env.AGENT_USER_AGENT || "SecurityKnightAgent/0.1"
-};
-
-async function handleEvent(report) {
-  const response = await sendThreatReport({
-    managerUrl: config.managerUrl,
-    apiKey: config.apiKey,
-    report,
-    userAgent: config.userAgent
-  });
-
-  const globalState =
-    typeof response.blacklist?.globalThreat === "boolean"
-      ? String(response.blacklist.globalThreat)
-      : "n/a";
-
-  console.log(`[agent] reported ${report.source} event; ip=${report.ip || "n/a"}; global=${globalState}`);
-}
-
 async function main() {
+  if (!process.env.AGENT_API_KEY || process.env.AGENT_API_KEY === "sk-dev-key") { throw new Error("Set the unique AGENT_API_KEY from your operator dashboard"); }
+  const config = { managerUrl: validateManagerUrl(process.env.MANAGER_URL || "http://localhost:4000"), apiKey: process.env.AGENT_API_KEY,
+    queue: new EventQueue(process.env.AGENT_QUEUE_PATH || "data/agent-spool.sqlite") };
   const { sensors, unknownSensorIds } = buildSensorRuntimeConfig(process.env);
-
-  if (unknownSensorIds.length > 0) {
-    console.warn(`[agent] ignoring unknown sensors: ${unknownSensorIds.join(", ")}`);
+  if (unknownSensorIds.length) { throw new Error(`Unknown sensors: ${unknownSensorIds.join(", ")}`); }
+  const runtime = await startSensors({ sensors, onReport: report => config.queue.enqueue(report) });
+  let cycleRunning = false;
+  let active;
+  let stopping = false;
+  let lastHeartbeat = 0;
+  async function cycle() {
+    if (cycleRunning || stopping) { return; }
+    cycleRunning = true;
+    try {
+      await config.queue.flush(config).catch(error => console.error(`[agent] reports retained locally: ${error.message}`));
+      if (Date.now() - lastHeartbeat >= 30000) {
+        await managerRequest(config, "/api/v1/agent/heartbeat", { version: "1.0.0", sensors: [...runtime.health(), { id: "spool", status: config.queue.rejectedCount() ? "rejected_reports" : "ready", error: `${config.queue.rejectedCount()} rejected reports` }], queueDepth: config.queue.count() });
+        await syncGlobalBlacklistOnce(config);
+        lastHeartbeat = Date.now();
+      }
+    } catch (error) { console.error(`[agent] manager unavailable: ${error.message}`); }
+    finally { cycleRunning = false; }
   }
-
-  await startSensors({
-    sensors,
-    onReport: handleEvent,
-    logger: console
-  });
-
-  startGlobalBlacklistPolling({
-    managerUrl: config.managerUrl,
-    apiKey: config.apiKey,
-    cursorFile: config.cursorFile,
-    intervalMs: config.intervalMs,
-    limit: config.syncLimit,
-    localBlockScript: config.localBlockScript,
-    userAgent: config.userAgent
-  });
+  active = cycle();
+  const timer = setInterval(() => { if (!cycleRunning && !stopping) { active = cycle(); } }, 2000);
+  async function stop() { stopping = true; clearInterval(timer); runtime.stop(); await active; config.queue.close(); }
+  process.once("SIGINT", stop); process.once("SIGTERM", stop);
 }
-
-main().catch((error) => {
-  console.error("[agent] failed to start", error);
-  process.exitCode = 1;
-});
+main().catch(error => { console.error(`[agent] ${error.message}`); process.exitCode = 1; });

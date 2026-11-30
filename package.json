@@ -1,25 +1,37 @@
 {
   "name": "security-knight",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node apps/manager/src/server.js",
     "dev:manager": "node --watch apps/manager/src/server.js",
     "dev:agent": "node apps/agent/src/index.js",
-    "check": "node --check apps/agent/src/index.js && node --check apps/agent/src/parsers.js && node --check apps/agent/src/manager-client.js && node --check apps/agent/src/blacklist-sync.js && node --check apps/agent/src/sensors/authlog.js && node --check apps/agent/src/sensors/fail2ban.js && node --check apps/agent/src/sensors/nginx.js && node --check apps/agent/src/sensors/syslog.js && node --check apps/agent/src/sensors/registry.js && node --check apps/agent/src/sensors/runtime.js && node --check apps/manager/src/server.js && node --check apps/manager/src/security-service.js && node --check apps/manager/src/storage.js && node --check apps/manager/src/gemini-service.js && node --check apps/manager/src/bot.js && node --check apps/manager/src/plans.js && node --check apps/manager/src/notifiers/presentation.js && node --check apps/manager/src/notifiers/notification-dispatcher.js && node --check apps/manager/src/notifiers/telegram.js && node --check apps/dashboard/app.js && node --check apps/portal/app.js",
-    "test": "node test/run.js",
-    "lint": "eslint \"apps/**/*.js\" \"test/**/*.js\""
+    "setup": "node scripts/setup.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint \"apps/**/*.js\" \"test/**/*.js\" \"scripts/**/*.mjs\"",
+    "demo": "node scripts/serve-demo.mjs",
+    "demo:build": "node scripts/build-demo.mjs",
+    "backup": "node scripts/backup.mjs",
+    "test:alert": "node scripts/test-alert.mjs",
+    "telegram:chats": "node scripts/telegram-chats.mjs"
   },
   "dependencies": {
-    "@google/genai": "latest",
-    "@supabase/supabase-js": "latest",
-    "discord.js": "^13.17.1",
-    "dotenv": "latest",
-    "express": "latest",
-    "tail": "latest"
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "tail": "2.2.6"
   },
   "devDependencies": {
-    "eslint": "^9.0.0"
+    "eslint": "10.16.0"
+  },
+  "engines": {
+    "node": ">=24.13.0 <25"
+  },
+  "license": "MIT",
+  "description": "Self-hosted Linux security monitoring. Your servers, your alerts, your data.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TIG3R187/security-knight.git"
   }
 }

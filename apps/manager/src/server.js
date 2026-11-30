@@ -1,899 +1,153 @@
 import "dotenv/config";
-import { createHmac, timingSafeEqual } from "node:crypto";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import express from "express";
-import { SecurityKnightBot } from "./bot.js";
-import { GeminiStoryService } from "./gemini-service.js";
+import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { isIP } from "node:net";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+import { createStorage, nowIso } from "./storage.js";
+import { SecurityService, cleanText, httpError } from "./security-service.js";
 import { NotificationDispatcher } from "./notifiers/notification-dispatcher.js";
-import { TelegramNotifier } from "./notifiers/telegram.js";
-import { listPlans } from "./plans.js";
-import { SecurityService } from "./security-service.js";
-import { createStorage } from "./storage.js";
+import { GeminiStoryService } from "./gemini-service.js";
+import { createWorker } from "./worker.js";
 
-function parseCsv(value) {
-  return String(value || "")
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const digest = value => createHash("sha256").update(String(value || "")).digest();
+const safeEqual = (a, b) => timingSafeEqual(digest(a), digest(b));
+const integer = (value, fallback, min, max) => { const n = value == null ? fallback : Number(value); if (!Number.isInteger(n) || n < min || n > max) { throw httpError(400, "Invalid numeric parameter"); } return n; };
+
+export function readConfig(env = process.env) {
+  const config = { adminKey: env.MANAGER_ADMIN_KEY || "", host: env.HOST || "127.0.0.1", port: Number(env.PORT || 4000),
+    databasePath: env.DATABASE_PATH || "data/security-knight.sqlite", publicUrl: env.MANAGER_BASE_URL || "http://localhost:4000",
+    discordWebhookUrl: env.DISCORD_WEBHOOK_URL || "", telegramBotToken: env.TELEGRAM_BOT_TOKEN || "", telegramChatId: env.TELEGRAM_CHAT_ID || "",
+    geminiApiKey: env.GEMINI_API_KEY || "", geminiModel: env.GEMINI_MODEL || "gemini-2.5-flash",
+    trustProxyHops: integer(env.TRUST_PROXY_HOPS, 0, 0, 5), retentionDays: integer(env.RETENTION_DAYS, 30, 1, 365) };
+  if (config.adminKey.length < 32 || /^(change-me|sk-dev-key)/.test(config.adminKey)) { throw new Error("Set a unique MANAGER_ADMIN_KEY of at least 32 characters; run npm run setup first."); }
+  const url = new URL(config.publicUrl);
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) { throw new Error("MANAGER_BASE_URL must be an HTTP(S) origin without a path or credentials"); }
+  config.publicUrl = url.origin;
+  config.secureCookie = url.protocol === "https:";
+  return config;
 }
 
-function sanitizeEnv(value) {
-  const raw = String(value || "").trim();
-
-  if (
-    (raw.startsWith("\"") && raw.endsWith("\"") && raw.length > 1) ||
-    (raw.startsWith("'") && raw.endsWith("'") && raw.length > 1)
-  ) {
-    return raw.slice(1, -1).trim();
-  }
-
-  return raw;
-}
-
-const config = {
-  port: Number.parseInt(process.env.PORT || "4000", 10),
-  managerAdminKey: sanitizeEnv(process.env.MANAGER_ADMIN_KEY) || "change-me",
-  partnerApiKeys: parseCsv(sanitizeEnv(process.env.PARTNER_API_KEYS || "")),
-  managerBaseUrl: sanitizeEnv(process.env.MANAGER_BASE_URL) || sanitizeEnv(process.env.PUBLIC_MANAGER_URL),
-  publicSiteUrl: sanitizeEnv(process.env.PUBLIC_SITE_URL),
-  railwayPublicDomain: sanitizeEnv(process.env.RAILWAY_PUBLIC_DOMAIN),
-  lemonApiKey: sanitizeEnv(process.env.LEMON_SQUEEZY_API_KEY),
-  lemonStoreId: sanitizeEnv(process.env.LEMON_SQUEEZY_STORE_ID),
-  lemonKnightVariantId: sanitizeEnv(process.env.LEMON_SQUEEZY_KNIGHT_VARIANT_ID),
-  lemonGuardianVariantId: sanitizeEnv(process.env.LEMON_SQUEEZY_GUARDIAN_VARIANT_ID),
-  lemonWebhookSecret: sanitizeEnv(process.env.LEMON_SQUEEZY_WEBHOOK_SECRET),
-  geminiApiKey: sanitizeEnv(process.env.GEMINI_API_KEY),
-  geminiModel: sanitizeEnv(process.env.GEMINI_MODEL) || "gemini-2.5-flash",
-  discordBotToken: sanitizeEnv(process.env.DISCORD_BOT_TOKEN),
-  telegramBotToken: sanitizeEnv(process.env.TELEGRAM_BOT_TOKEN),
-  telegramBotUsername: sanitizeEnv(process.env.TELEGRAM_BOT_USERNAME),
-  supabaseUrl: sanitizeEnv(process.env.SUPABASE_URL),
-  supabaseServiceRoleKey: sanitizeEnv(process.env.SUPABASE_SERVICE_ROLE_KEY),
-  localClientsJson: sanitizeEnv(process.env.LOCAL_CLIENTS_JSON),
-  globalThreatMinDistinctClients: Number.parseInt(
-    process.env.GLOBAL_THREAT_MIN_DISTINCT_CLIENTS || "5",
-    10
-  ),
-  globalThreatWindowHours: Number.parseInt(process.env.GLOBAL_THREAT_WINDOW_HOURS || "24", 10)
-};
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const dashboardDir = path.resolve(currentDir, "../../dashboard");
-const customerAppDir = path.resolve(currentDir, "../../portal");
-const siteDir = path.resolve(currentDir, "../../site");
-const docsAppDir = path.resolve(currentDir, "../../docs");
-const docsDir = path.resolve(currentDir, "../../../docs");
-const dashboardLogoPath = path.resolve(currentDir, "../../../security knight icon.png");
-const installScriptPath = path.resolve(currentDir, "../../../scripts/linux/install-agent.sh");
-
-const storage = createStorage(config);
-const lemonSqueezyProvider = {
-  isReady() {
-    return Boolean(
-      config.lemonApiKey &&
-        config.lemonStoreId &&
-        config.lemonKnightVariantId &&
-        config.lemonGuardianVariantId
-    );
-  },
-  getVariantId(plan) {
-    if (plan === "knight") {
-      return config.lemonKnightVariantId;
-    }
-
-    if (plan === "guardian") {
-      return config.lemonGuardianVariantId;
-    }
-
-    return "";
-  },
-  async createCheckout({ session, managerUrl, plan, companyName, contactEmail }) {
-    const variantId = this.getVariantId(plan);
-
-    if (!variantId) {
-      throw new Error(`No Lemon Squeezy variant configured for ${plan}`);
-    }
-
-    const redirectUrl = `${managerUrl}/app/?billing_session=${encodeURIComponent(session.sessionToken)}`;
-    const response = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {
-      method: "POST",
-      headers: {
-        Accept: "application/vnd.api+json",
-        "Content-Type": "application/vnd.api+json",
-        Authorization: `Bearer ${config.lemonApiKey}`
-      },
-      body: JSON.stringify({
-        data: {
-          type: "checkouts",
-          attributes: {
-            checkout_data: {
-              email: contactEmail,
-              name: companyName,
-              custom: {
-                session_token: session.sessionToken,
-                company_name: companyName,
-                requested_plan: plan
-              }
-            },
-            product_options: {
-              redirect_url: redirectUrl,
-              receipt_button_text: "Open your Security Knight portal"
-            }
-          },
-          relationships: {
-            store: {
-              data: {
-                type: "stores",
-                id: String(config.lemonStoreId)
-              }
-            },
-            variant: {
-              data: {
-                type: "variants",
-                id: String(variantId)
-              }
-            }
-          }
-        }
-      })
-    });
-
-    const payload = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        payload?.errors?.[0]?.detail ||
-          payload?.error ||
-          `Lemon Squeezy checkout failed (${response.status})`
-      );
-    }
-
-    const url = payload?.data?.attributes?.url;
-
-    if (!url) {
-      throw new Error("Lemon Squeezy checkout URL was not returned");
-    }
-
-    return {
-      url
-    };
-  }
-};
-const storyService = new GeminiStoryService({
-  apiKey: config.geminiApiKey,
-  model: config.geminiModel
-});
-const securityService = new SecurityService({
-  storage,
-  storyService,
-  notifier: null,
-  billingProvider: lemonSqueezyProvider,
-  globalThreatMinDistinctClients: config.globalThreatMinDistinctClients,
-  globalThreatWindowHours: config.globalThreatWindowHours
-});
-const discordBot = new SecurityKnightBot({
-  token: config.discordBotToken,
-  securityService
-});
-const telegramNotifier = new TelegramNotifier({
-  token: config.telegramBotToken
-});
-const notifier = new NotificationDispatcher({
-  logger: console,
-  notifiers: [discordBot, telegramNotifier]
-});
-securityService.notifier = notifier;
-
-const app = express();
-app.set("trust proxy", true);
-app.use(
-  express.json({
-    verify(req, _res, buffer) {
-      if (buffer?.length) {
-        req.rawBody = Buffer.from(buffer);
-      }
-    }
-  })
-);
-app.use("/ops", express.static(dashboardDir));
-app.use("/app", express.static(customerAppDir));
-app.use("/site", express.static(siteDir));
-app.use("/docs", express.static(docsAppDir));
-app.use("/docs-static", express.static(docsDir));
-app.get("/ops/security-knight-icon.png", (_req, res) => {
-  res.sendFile(dashboardLogoPath);
-});
-app.get("/app/security-knight-icon.png", (_req, res) => {
-  res.sendFile(dashboardLogoPath);
-});
-app.get("/site/security-knight-icon.png", (_req, res) => {
-  res.sendFile(dashboardLogoPath);
-});
-app.get("/docs/security-knight-icon.png", (_req, res) => {
-  res.sendFile(dashboardLogoPath);
-});
-app.get("/install-agent.sh", (_req, res) => {
-  res.type("text/x-shellscript");
-  res.sendFile(installScriptPath);
-});
-
-function getApiKey(req) {
-  const headerKey = req.get("x-api-key");
-
-  if (headerKey) {
-    return headerKey;
-  }
-
-  const authHeader = req.get("authorization");
-
-  if (authHeader?.startsWith("Bearer ")) {
-    return authHeader.slice("Bearer ".length);
-  }
-
-  return "";
-}
-
-function requireAdminKey(req, res, next) {
-  const provided = req.get("x-manager-admin-key");
-
-  if (provided !== config.managerAdminKey) {
-    res.status(401).json({
-      error: "Invalid manager admin key"
-    });
-    return;
-  }
-
-  next();
-}
-
-function requirePartnerKey(req, res, next) {
-  const provided = req.get("x-partner-api-key");
-
-  if (!provided || !config.partnerApiKeys.includes(provided)) {
-    res.status(401).json({
-      error: "Invalid partner API key"
-    });
-    return;
-  }
-
-  next();
-}
-
-function requireCustomerAccessToken(req, res, next) {
-  const provided = req.get("x-customer-access-token");
-
-  if (!provided) {
-    res.status(401).json({
-      error: "Missing customer access token"
-    });
-    return;
-  }
-
-  req.customerAccessToken = provided;
-  next();
-}
-
-function parseBlacklistQuery(req) {
-  return {
-    limit: Number.parseInt(String(req.query.limit || "100"), 10),
-    globalOnly: String(req.query.globalOnly || "false").toLowerCase() === "true",
-    since: req.query.since ? String(req.query.since) : undefined,
-    minDistinctClients: Number.parseInt(String(req.query.minDistinctClients || "0"), 10)
-  };
-}
-
-function resolveRequestBaseUrl(req) {
-  if (config.railwayPublicDomain) {
-    return `https://${config.railwayPublicDomain}`.replace(/\/+$/, "");
-  }
-
-  return `${req.protocol}://${req.get("host")}`.replace(/\/+$/, "");
-}
-
-function getManagerBaseUrl(req) {
-  if (config.managerBaseUrl) {
-    return config.managerBaseUrl.replace(/\/+$/, "");
-  }
-
-  return resolveRequestBaseUrl(req);
-}
-
-function getPublicSiteUrl(req) {
-  if (config.publicSiteUrl) {
-    return config.publicSiteUrl.replace(/\/+$/, "");
-  }
-
-  return getManagerBaseUrl(req);
-}
-
-function buildPublicLinks(req) {
-  const managerBaseUrl = getManagerBaseUrl(req);
-  const publicSiteUrl = getPublicSiteUrl(req);
-
-  return {
-    publicSiteUrl,
-    managerBaseUrl,
-    customerAppUrl: `${managerBaseUrl}/app/`,
-    operatorDashboardUrl: `${managerBaseUrl}/ops/`,
-    installScriptUrl: `${managerBaseUrl}/install-agent.sh`,
-    docsBaseUrl: `${managerBaseUrl}/docs/`
-  };
-}
-
-function verifyLemonSignature(req) {
-  if (!config.lemonWebhookSecret) {
-    return false;
-  }
-
-  const provided = req.get("x-signature");
-
-  if (!provided || !req.rawBody) {
-    return false;
-  }
-
-  const expected = createHmac("sha256", config.lemonWebhookSecret)
-    .update(req.rawBody)
-    .digest("hex");
-
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
-
-function extractLemonBillingIds(payload) {
-  const eventName = payload?.meta?.event_name || "";
-  const dataId = payload?.data?.id ? String(payload.data.id) : null;
-  const attributes = payload?.data?.attributes || {};
-
-  return {
-    eventName,
-    orderId: eventName === "order_created" ? dataId : attributes.order_id || null,
-    subscriptionId:
-      eventName.startsWith("subscription_") ? dataId : attributes.subscription_id || null,
-    customerId: attributes.customer_id || attributes.user_id || null,
-    sessionToken: payload?.meta?.custom_data?.session_token || null
-  };
-}
-
-app.get("/healthz", (_req, res) => {
-  res.json({
-    ok: true,
-    storage: config.supabaseUrl && config.supabaseServiceRoleKey ? "supabase" : "memory",
-    discord: Boolean(config.discordBotToken),
-    telegram: Boolean(config.telegramBotToken),
-    gemini: Boolean(config.geminiApiKey),
-    partnerApi: config.partnerApiKeys.length > 0,
-    billing: securityService.isBillingReady(),
-    globalThreatMinDistinctClients: config.globalThreatMinDistinctClients,
-    globalThreatWindowHours: config.globalThreatWindowHours
+export function createManager(config, { storage = createStorage(config), request = fetch } = {}) {
+  const app = express();
+  const service = new SecurityService({ storage });
+  const notifier = new NotificationDispatcher(config, request);
+  const worker = createWorker({ storage, notifier, storyService: new GeminiStoryService({ apiKey: config.geminiApiKey, model: config.geminiModel }, request) });
+  const sessions = new Map();
+  const rates = new Map();
+  app.disable("x-powered-by");
+  if (config.trustProxyHops) { app.set("trust proxy", config.trustProxyHops); }
+  app.use((req, res, next) => {
+    res.set({ "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Cache-Control": "no-store" });
+    if (config.secureCookie) { res.set("Strict-Transport-Security", "max-age=31536000"); }
+    next();
   });
-});
-
-app.get("/", (_req, res) => {
-  res.sendFile(path.join(siteDir, "index.html"));
-});
-
-app.get("/app", (_req, res) => {
-  res.redirect("/app/");
-});
-
-app.get("/ops", (_req, res) => {
-  res.redirect("/ops/");
-});
-
-app.get("/docs", (_req, res) => {
-  res.redirect("/docs/");
-});
-
-app.use("/dashboard", (req, res) => {
-  const suffix = req.originalUrl.slice("/dashboard".length) || "/";
-  res.redirect(301, `/ops${suffix}`);
-});
-
-app.use("/portal", (req, res) => {
-  const suffix = req.originalUrl.slice("/portal".length) || "/";
-  res.redirect(301, `/app${suffix}`);
-});
-
-app.get("/api/v1/plans", (_req, res) => {
-  const links = buildPublicLinks(_req);
-  res.json({
-    ok: true,
-    billing: {
-      provider: securityService.isBillingReady() ? "lemon_squeezy" : "manual",
-      checkoutEnabled: securityService.isBillingReady(),
-      partnerApiOptional: true
-    },
-    links,
-    plans: listPlans().map((plan) => ({
-      ...plan,
-      signupFlow: plan.priceUsdMonthly === 0 ? "instant" : "checkout",
-      checkoutEnabled: plan.priceUsdMonthly === 0 ? true : securityService.isBillingReady()
-    }))
+  app.use(express.json({ limit: "512kb", strict: true }));
+  function rate(key, max) {
+    const now = Date.now();
+    if (rates.size > 10000) { for (const [k, v] of rates) { if (v.until < now) { rates.delete(k); } } }
+    const state = rates.get(key) || { count: 0, until: now + 60000 };
+    if (state.until < now) { state.count = 0; state.until = now + 60000; }
+    state.count++; rates.set(key, state);
+    if (state.count > max || rates.size > 20000) { throw httpError(429, "Too many requests; retry in a minute"); }
+  }
+  const cookieName = "sk_session";
+  function sessionId(req) { return String(req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1) || ""; }
+  function admin(req, _res, next) {
+    rate(`admin:${req.ip}`, 180);
+    const header = req.get("x-manager-admin-key");
+    if (header && safeEqual(header, config.adminKey)) { next(); return; }
+    const id = sessionId(req);
+    if (!id || (sessions.get(id) || 0) <= Date.now()) { sessions.delete(id); throw httpError(401, "Sign in with your operator key"); }
+    if (!["GET", "HEAD"].includes(req.method) && req.get("origin") !== config.publicUrl) { throw httpError(403, "Request origin does not match MANAGER_BASE_URL"); }
+    next();
+  }
+  function agent(req, _res, next) {
+    rate(`agent-ip:${req.ip}`, 300);
+    const key = req.get("x-api-key") || "";
+    const server = key ? storage.authenticateAgent(key) : null;
+    if (!server) { throw httpError(401, "Invalid or disabled agent key"); }
+    rate(`agent:${server.id}`, 180);
+    req.agent = server; next();
+  }
+  app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  app.post("/api/v1/session", (req, res) => {
+    rate(`login:${req.ip}`, 10);
+    if (req.get("origin") && req.get("origin") !== config.publicUrl) { throw httpError(403, "Invalid origin"); }
+    if (!safeEqual(req.body?.key, config.adminKey)) { throw httpError(401, "Invalid operator key"); }
+    for (const [id, until] of sessions) { if (until <= Date.now()) { sessions.delete(id); } }
+    if (sessions.size >= 100) { throw httpError(429, "Session limit reached"); }
+    const id = randomBytes(32).toString("hex"); sessions.set(id, Date.now() + 8 * 3600000);
+    res.cookie(cookieName, id, { httpOnly: true, sameSite: "strict", secure: config.secureCookie, maxAge: 8 * 3600000, path: "/" }).json({ ok: true });
   });
-});
+  app.delete("/api/v1/session", admin, (req, res) => { sessions.delete(sessionId(req)); res.clearCookie(cookieName, { path: "/", httpOnly: true, sameSite: "strict", secure: config.secureCookie }).json({ ok: true }); });
+  app.get("/api/v1/overview", admin, (req, res) => res.json({ ...service.overview({ source: cleanText(req.query.source, 20), status: cleanText(req.query.status, 20), search: cleanText(req.query.search, 100), limit: integer(req.query.limit, 50, 1, 200) }), integrations: notifier.status(), managerUrl: config.publicUrl }));
+  app.post("/api/v1/servers", admin, (req, res) => {
+    const name = cleanText(req.body?.name, 80).trim();
+    if (!name) { throw httpError(400, "Server name is required"); }
+    res.status(201).json(storage.createServer(name));
+  });
+  app.patch("/api/v1/servers/:id", admin, (req, res) => {
+    if (typeof req.body?.enabled !== "boolean") { throw httpError(400, "enabled must be a boolean"); }
+    const result = storage.updateServer(req.params.id, { enabled: req.body.enabled });
+    if (!result) { throw httpError(404, "Server not found"); } res.json(result);
+  });
+  app.post("/api/v1/servers/:id/rotate-key", admin, (req, res) => { const result = storage.rotateServer(req.params.id); if (!result) { throw httpError(404, "Server not found"); } res.json(result); });
+  app.delete("/api/v1/servers/:id", admin, (req, res) => { if (!storage.deleteServer(req.params.id)) { throw httpError(404, "Server not found"); } res.json({ ok: true }); });
+  app.patch("/api/v1/incidents/:id", admin, (req, res) => {
+    if (!["open", "acknowledged", "resolved"].includes(req.body?.status)) { throw httpError(400, "Invalid incident status"); }
+    const result = storage.updateIncident(req.params.id, { status: req.body.status });
+    if (!result) { throw httpError(404, "Incident not found"); } res.json(result);
+  });
+  app.patch("/api/v1/settings", admin, (req, res) => {
+    const { allowlist, mutedSources } = req.body || {};
+    if (!Array.isArray(allowlist) || allowlist.length > 100 || allowlist.some(ip => !isIP(ip)) || !Array.isArray(mutedSources) || mutedSources.some(source => !["nginx", "authlog", "fail2ban", "syslog"].includes(source))) { throw httpError(400, "Expected up to 100 allowlisted IPs and valid muted sources"); }
+    for (const ip of allowlist) { storage.addProtection({ ip, action: "revoke", reason: "Allowlisted by operator", updatedAt: nowIso(), expiresAt: nowIso() }); }
+    res.json(storage.saveSettings({ allowlist: [...new Set(allowlist)], mutedSources: [...new Set(mutedSources)] }));
+  });
+  app.post("/api/v1/protection", admin, (req, res) => res.json(service.protectionAction(req.body || {})));
+  app.post("/api/v1/jobs/retry", admin, (_req, res) => res.json({ retried: storage.retryJobs() }));
+  app.post("/api/v1/integrations/:channel/test", admin, async (req, res) => {
+    rate(`integration:${req.ip}`, 5);
+    if (!notifier.status()[req.params.channel]) { throw httpError(400, "Configure this integration in .env and restart the manager first"); }
+    try { res.json(await notifier.send(req.params.channel, { severity: "info", source: "connection_test", serverName: "Your local manager", story: "Connection verified. Security Knight can deliver alerts here.", matchedAt: nowIso() })); }
+    catch { throw httpError(502, "Delivery failed. Check the webhook, bot token, destination, and permissions in your local .env."); }
+  });
+  app.post("/api/v1/agent/heartbeat", agent, (req, res) => {
+    const sensors = (Array.isArray(req.body?.sensors) ? req.body.sensors : []).slice(0, 10).map(sensor => ({ id: cleanText(sensor.id, 30), status: cleanText(sensor.status, 30), error: cleanText(sensor.error, 150) }));
+    storage.updateServer(req.agent.id, { lastSeenAt: nowIso(), sensors, queueDepth: integer(req.body?.queueDepth, 0, 0, 100000), agentVersion: cleanText(req.body?.version, 20) });
+    res.json({ ok: true });
+  });
+  app.post("/api/v1/logs", agent, (req, res) => res.status(202).json({ accepted: service.ingest(req.agent, req.body?.events) }));
+  app.get("/api/v1/protection/updates", agent, (req, res) => {
+    const updates = storage.protectionUpdates(integer(req.query.cursor, 0, 0, Number.MAX_SAFE_INTEGER), integer(req.query.limit, 100, 1, 500));
+    res.json({ updates, nextCursor: updates.at(-1)?.cursor || integer(req.query.cursor, 0, 0, Number.MAX_SAFE_INTEGER) });
+  });
+  app.get("/api/v1/protection/approved", agent, (_req, res) => res.json({ entries: storage.currentProtection().filter(entry => entry.action === "approve" && Date.parse(entry.expiresAt) > Date.now() && !storage.getSettings().allowlist.includes(entry.ip)) }));
+  app.use("/ops", express.static(path.join(root, "apps/dashboard")));
+  app.use("/demo", express.static(path.join(root, "apps/demo")));
+  app.get("/security-knight-logo.png", (_req, res) => res.sendFile(path.join(root, "security knight icon.png")));
+  app.get("/", (_req, res) => res.redirect("/ops/"));
+  app.use("/api", (_req, res) => res.status(404).json({ error: "Unknown API route" }));
+  app.use((error, _req, res, _next) => {
+    const status = error.statusCode || error.status || 500;
+    if (status === 429) { res.set("Retry-After", "60"); }
+    res.status(status).json({ error: status >= 500 ? "Manager error; check local configuration and storage" : error.message });
+  });
+  return { app, storage, service, worker, close: async () => { await worker.stop(); storage.close(); } };
+}
 
-app.post("/api/v1/billing/checkout", async (req, res) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    const plan = String(req.body?.plan || "");
-
-    if (plan === "squire") {
-      res.status(400).json({
-        error: "Squire is the free plan and does not use checkout"
-      });
-      return;
-    }
-
-    const result = await securityService.createBillingCheckoutSession({
-      companyName: req.body?.companyName,
-      contactEmail: req.body?.contactEmail,
-      plan,
-      firstServerName: req.body?.firstServerName,
-      managerUrl: getManagerBaseUrl(req)
-    });
-
-    res.status(201).json({
-      ok: true,
-      session: result.session,
-      checkoutUrl: result.checkoutUrl,
-      links: buildPublicLinks(req)
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/billing/session", async (req, res) => {
-  try {
-    const session = await securityService.getBillingSessionStatus({
-      sessionToken: req.query.token
-    });
-
-    res.json({
-      ok: true,
-      session,
-      links: buildPublicLinks(req)
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/webhooks/lemonsqueezy", async (req, res) => {
-  if (!verifyLemonSignature(req)) {
-    res.status(401).json({
-      error: "Invalid Lemon Squeezy webhook signature"
-    });
-    return;
-  }
-
-  try {
-    const ids = extractLemonBillingIds(req.body);
-
-    if (!ids.sessionToken) {
-      res.json({
-        ok: true,
-        ignored: true
-      });
-      return;
-    }
-
-    if (!["order_created", "subscription_created", "subscription_updated"].includes(ids.eventName)) {
-      res.json({
-        ok: true,
-        ignored: true
-      });
-      return;
-    }
-
-    const result = await securityService.activateCustomerBillingSession({
-      sessionToken: ids.sessionToken,
-      lemonOrderId: ids.orderId,
-      lemonSubscriptionId: ids.subscriptionId,
-      lemonCustomerId: ids.customerId
-    });
-
-    res.json({
-      ok: true,
-      session: result.session,
-      account: result.account,
-      links: buildPublicLinks(req)
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/customer/signup", async (req, res) => {
-  try {
-    if (String(req.body?.plan || "") !== "squire") {
-      res.status(400).json({
-        error: "Paid plans use checkout. Choose Knight or Guardian, then continue to Lemon Squeezy."
-      });
-      return;
-    }
-
-    const result = await securityService.createCustomerSignup({
-      companyName: req.body?.companyName,
-      contactEmail: req.body?.contactEmail,
-      plan: req.body?.plan,
-      firstServerName: req.body?.firstServerName
-    });
-
-    res.status(201).json({
-      ok: true,
-      account: result.account,
-      server: result.server,
-      onboarding: {
-        ...buildPublicLinks(req),
-        telegramBotUsername: config.telegramBotUsername || null
-      }
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/customer/access", async (req, res) => {
-  try {
-    const result = await securityService.openCustomerAccess({
-      contactEmail: req.body?.contactEmail,
-      accessToken: req.body?.accessToken
-    });
-
-    res.json({
-      ok: true,
-      account: result.account,
-      onboarding: {
-        ...buildPublicLinks(req),
-        telegramBotUsername: config.telegramBotUsername || null
-      }
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/customer/overview", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const windowHours = Number.parseInt(String(req.query.windowHours || "72"), 10);
-    const result = await securityService.getCustomerPortalOverview({
-      accessToken: req.customerAccessToken,
-      windowHours,
-      eventLimit: Number.parseInt(String(req.query.eventLimit || "20"), 10)
-    });
-
-    res.json({
-      ok: true,
-      ...result,
-      onboarding: {
-        ...buildPublicLinks(req),
-        telegramBotUsername: config.telegramBotUsername || null
-      }
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.patch("/api/v1/customer/settings", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const account = await securityService.updateCustomerSettings({
-      accessToken: req.customerAccessToken,
-      companyName: req.body?.companyName,
-      contactEmail: req.body?.contactEmail,
-      discordChannelId: req.body?.discordChannelId,
-      telegramChatId: req.body?.telegramChatId
-    });
-
-    res.json({
-      ok: true,
-      account
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/customer/servers", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const server = await securityService.provisionCustomerServer({
-      accessToken: req.customerAccessToken,
-      name: req.body?.name
-    });
-
-    res.status(201).json({
-      ok: true,
-      server
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.delete("/api/v1/customer/servers/:serverId", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const server = await securityService.deleteCustomerServer({
-      accessToken: req.customerAccessToken,
-      serverId: req.params.serverId
-    });
-
-    res.json({
-      ok: true,
-      server
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.delete("/api/v1/customer/account", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const account = await securityService.deleteCustomerAccount({
-      accessToken: req.customerAccessToken
-    });
-
-    res.json({
-      ok: true,
-      account
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/customer/cancel", requireCustomerAccessToken, async (req, res) => {
-  try {
-    const account = await securityService.cancelCustomerAccount({
-      accessToken: req.customerAccessToken,
-      reducedNoise: req.body?.reducedNoise,
-      recommend: req.body?.recommend
-    });
-
-    res.json({
-      ok: true,
-      account
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/admin/demo-customer", requireAdminKey, async (req, res) => {
-  try {
-    const result = await securityService.createAdminCustomer({
-      companyName: req.body?.companyName,
-      contactEmail: req.body?.contactEmail,
-      plan: req.body?.plan,
-      firstServerName: req.body?.firstServerName
-    });
-
-    res.status(201).json({
-      ok: true,
-      account: result.account,
-      server: result.server
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/clients", requireAdminKey, async (req, res) => {
-  try {
-    const limit = Number.parseInt(String(req.query.limit || "100"), 10);
-    const clients = await securityService.listClients({ limit });
-
-    res.json({
-      ok: true,
-      clients
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/cancellation-feedback", requireAdminKey, async (req, res) => {
-  try {
-    const limit = Number.parseInt(String(req.query.limit || "50"), 10);
-    const entries = await securityService.listCancellationFeedback({ limit });
-
-    res.json({
-      ok: true,
-      entries
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/threat-events", requireAdminKey, async (req, res) => {
-  try {
-    const limit = Number.parseInt(String(req.query.limit || "50"), 10);
-    const since = req.query.since ? String(req.query.since) : undefined;
-    const source = req.query.source ? String(req.query.source) : undefined;
-    const events = await securityService.listThreatEvents({
-      limit,
-      since,
-      source
-    });
-
-    res.json({
-      ok: true,
-      events
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/dashboard/summary", requireAdminKey, async (req, res) => {
-  try {
-    const windowHours = Number.parseInt(String(req.query.windowHours || "24"), 10);
-    const summary = await securityService.getDashboardSummary({
-      windowHours
-    });
-
-    res.json({
-      ok: true,
-      summary
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/logs", async (req, res) => {
-  try {
-    const result = await securityService.processThreatReport({
-      apiKey: getApiKey(req),
-      report: req.body
-    });
-
-    res.status(202).json({
-      ok: true,
-      client: result.client,
-      blacklist: result.blacklist,
-      threatEvent: result.threatEvent,
-      notifications: result.notifications
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/global-blacklist/updates", async (req, res) => {
-  try {
-    const since = req.query.since ? String(req.query.since) : undefined;
-    const limit = Number.parseInt(String(req.query.limit || "100"), 10);
-    const result = await securityService.getGlobalBlacklistUpdates({
-      apiKey: getApiKey(req),
-      since,
-      limit
-    });
-
-    res.json({
-      ok: true,
-      scope: result.scope,
-      updates: result.updates
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/global-blacklist", requireAdminKey, async (req, res) => {
-  try {
-    const entries = await securityService.listGlobalBlacklist(parseBlacklistQuery(req));
-
-    res.json({
-      ok: true,
-      entries
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.get("/api/v1/partner/global-blacklist", requirePartnerKey, async (req, res) => {
-  try {
-    const entries = await securityService.listGlobalBlacklist({
-      ...parseBlacklistQuery(req),
-      globalOnly: true
-    });
-
-    res.json({
-      ok: true,
-      entries
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.post("/api/v1/global-blacklist/manual-block", requireAdminKey, async (req, res) => {
-  try {
-    const blacklist = await securityService.promoteIpToGlobal({
-      ip: req.body?.ip,
-      threatId: req.body?.threatId,
-      actor: req.body?.actor || "manager-admin",
-      reason: req.body?.reason || "manual_manager_api"
-    });
-
-    res.json({
-      ok: true,
-      blacklist
-    });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({
-      error: error.message
-    });
-  }
-});
-
-app.listen(config.port, async () => {
-  console.log(`[manager] listening on http://localhost:${config.port}`);
-
-  if (config.discordBotToken) {
-    try {
-      await discordBot.start();
-    } catch (error) {
-      console.error("[discord] failed to start bot", error);
-    }
-  } else {
-    console.log("[discord] bot disabled; DISCORD_BOT_TOKEN is not set");
-  }
-
-  if (!config.telegramBotToken) {
-    console.log("[telegram] notifier disabled; TELEGRAM_BOT_TOKEN is not set");
-  }
-
-  if (!securityService.isBillingReady()) {
-    console.log("[billing] Lemon Squeezy checkout disabled; paid plans will not open checkout");
-  }
-
-  if (!config.partnerApiKeys.length) {
-    console.log("[partner-api] export disabled; PARTNER_API_KEYS is optional and not set");
-  }
-});
+    const config = readConfig();
+    const manager = createManager(config);
+    manager.storage.prune(config.retentionDays);
+    manager.worker.start();
+    const pruneTimer = setInterval(() => manager.storage.prune(config.retentionDays), 3600000); pruneTimer.unref();
+    const server = manager.app.listen(config.port, config.host, () => console.log(`[manager] ${config.publicUrl}/ops/ · local SQLite · monitoring by default`));
+    const shutdown = () => { clearInterval(pruneTimer); server.close(async () => { await manager.close(); process.exitCode = 0; }); };
+    process.once("SIGTERM", shutdown); process.once("SIGINT", shutdown);
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+}
